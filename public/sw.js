@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fish-sky-v5';
+const CACHE_NAME = 'fish-sky-v6';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -61,7 +61,8 @@ self.addEventListener('fetch', (event) => {
     caches.match(request).then((cached) => {
       if (cached) return cached;
       return fetch(request).then((response) => {
-        if (response.ok) {
+        const contentType = response.headers.get('content-type') || '';
+        if (response.ok && !contentType.includes('text/html')) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
         }

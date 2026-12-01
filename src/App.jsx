@@ -1386,6 +1386,9 @@ export default function App() {
     if (!hasSupabaseConfiguration) return undefined;
     const supabase = getGoogleSupabase();
     let active = true;
+    const guardTimer = window.setTimeout(() => {
+      if (active) setCheckingGoogle(false);
+    }, 6000);
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
@@ -1468,6 +1471,7 @@ export default function App() {
 
     return () => {
       active = false;
+      window.clearTimeout(guardTimer);
       subscription?.unsubscribe();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('pageshow', handlePageShow);

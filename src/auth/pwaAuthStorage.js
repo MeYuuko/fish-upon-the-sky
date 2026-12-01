@@ -187,6 +187,18 @@ function removeCookieValue(key) {
   }
 }
 
+const IDB_TIMEOUT_MS = 800;
+let idbPromise = null;
+
+function withTimeout(promise, ms = IDB_TIMEOUT_MS, fallback = null) {
+  return Promise.race([
+    promise,
+    new Promise((resolve) => {
+      setTimeout(() => resolve(fallback), ms);
+    }),
+  ]);
+}
+
 function getIndexedDB() {
   try {
     return globalThis.window?.indexedDB ?? globalThis.indexedDB ?? null;
@@ -198,70 +210,110 @@ function getIndexedDB() {
 function openIdb() {
   const idb = getIndexedDB();
   if (!idb) return Promise.resolve(null);
-  return new Promise((resolve) => {
-    try {
-      const req = idb.open(IDB_NAME, IDB_VERSION);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(IDB_STORE)) {
-          db.createObjectStore(IDB_STORE);
-        }
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-      req.onblocked = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
+  if (idbPromise) return idbPromise;
+
+  idbPromise = withTimeout(
+    new Promise((resolve) => {
+      try {
+        const req = idb.open(IDB_NAME, IDB_VERSION);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => {
+          const db = req.result;
+          db.onversionchange = () => {
+            db.close();
+            idbPromise = null;
+          };
+          db.onclose = () => {
+            idbPromise = null;
+          };
+          resolve(db);
+        };
+        req.onerror = () => {
+          idbPromise = null;
+          resolve(null);
+        };
+        req.onblocked = () => {
+          idbPromise = null;
+          resolve(null);
+        };
+      } catch {
+        idbPromise = null;
+        resolve(null);
+      }
+    }),
+    IDB_TIMEOUT_MS,
+    null,
+  );
+
+  return idbPromise;
 }
 
 async function readIdb(key) {
   const db = await openIdb();
   if (!db) return null;
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(IDB_STORE, 'readonly');
-      const store = tx.objectStore(IDB_STORE);
-      const req = store.get(key);
-      req.onsuccess = () => resolve(typeof req.result === 'string' ? req.result : null);
-      req.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
+  return withTimeout(
+    new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const store = tx.objectStore(IDB_STORE);
+        const req = store.get(key);
+        req.onsuccess = () => resolve(typeof req.result === 'string' ? req.result : null);
+        req.onerror = () => resolve(null);
+      } catch {
+        idbPromise = null;
+        resolve(null);
+      }
+    }),
+    IDB_TIMEOUT_MS,
+    null,
+  );
 }
 
 async function writeIdb(key, value) {
   const db = await openIdb();
   if (!db) return;
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      const store = tx.objectStore(IDB_STORE);
-      const req = store.put(value, key);
-      req.onsuccess = () => resolve();
-      req.onerror = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
+  return withTimeout(
+    new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        const store = tx.objectStore(IDB_STORE);
+        const req = store.put(value, key);
+        req.onsuccess = () => resolve();
+        req.onerror = () => resolve();
+      } catch {
+        idbPromise = null;
+        resolve();
+      }
+    }),
+    IDB_TIMEOUT_MS,
+    undefined,
+  );
 }
 
 async function removeIdb(key) {
   const db = await openIdb();
   if (!db) return;
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      const store = tx.objectStore(IDB_STORE);
-      const req = store.delete(key);
-      req.onsuccess = () => resolve();
-      req.onerror = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
+  return withTimeout(
+    new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        const store = tx.objectStore(IDB_STORE);
+        const req = store.delete(key);
+        req.onsuccess = () => resolve();
+        req.onerror = () => resolve();
+      } catch {
+        idbPromise = null;
+        resolve();
+      }
+    }),
+    IDB_TIMEOUT_MS,
+    undefined,
+  );
 }
 
 /**
@@ -304,13 +356,13 @@ export const pwaAuthStorage = {
   async setItem(key, value) {
     writeLocal(key, value);
     writeCookieValue(key, value);
-    await writeIdb(key, value);
+    writeIdb(key, value).catch(() => {});
   },
 
   async removeItem(key) {
     removeLocal(key);
     removeCookieValue(key);
-    await removeIdb(key);
+    removeIdb(key).catch(() => {});
   },
 };
 
