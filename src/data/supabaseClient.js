@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { hasSupabaseConfiguration, supabaseAnonKey, supabaseUrl } from '../auth/auth-config.js';
+import { pwaAuthStorage, requestPersistentStorage } from '../auth/pwaAuthStorage.js';
 
 let googleSupabaseClient = null;
 
@@ -8,11 +9,14 @@ export function getGoogleSupabase() {
     throw new Error('Supabase chưa được cấu hình.');
   }
   if (!googleSupabaseClient) {
+    requestPersistentStorage();
     googleSupabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
       auth: {
         persistSession: true,
+        autoRefreshToken: true,
         detectSessionInUrl: true,
         flowType: 'pkce',
+        storage: pwaAuthStorage,
       },
     });
   }

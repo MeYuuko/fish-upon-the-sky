@@ -7,7 +7,14 @@ import {
   googleClientId,
   hasGoogleOAuth,
   hasSupabaseConfiguration,
+  supabaseUrl,
 } from './auth/auth-config.js';
+import {
+  clearCachedMember,
+  readCachedMember,
+  readStoredSupabaseSession,
+  writeCachedMember,
+} from './auth/pwaAuthStorage.js';
 import {
   GOOGLE_CALENDAR_SCOPE,
   buildGoogleCalendarEventUrl,
@@ -1217,6 +1224,7 @@ export function PlannerApp({
 
 function MemberGate({
   client,
+  currentUserId = '',
   currentUserEmail = '',
   onSignOut,
   passwordResetNotice,
@@ -1232,30 +1240,56 @@ function MemberGate({
   useEffect(() => {
     if (!client) return undefined;
     let active = true;
-    setStatus('loading');
     setErrorMsg('');
 
-    fetchCurrentMemberId(client)
-      .then((resolvedId) => {
+    (async () => {
+      let hasCached = false;
+      if (currentUserId) {
+        const cached = await readCachedMember(currentUserId);
+        if (!active) return;
+        if (cached?.memberId && people.some((person) => person.id === cached.memberId)) {
+          hasCached = true;
+          setMemberId(cached.memberId);
+          setStatus('ready');
+        }
+      }
+
+      if (!hasCached) {
+        setStatus('loading');
+      }
+
+      try {
+        const resolvedId = await fetchCurrentMemberId(client);
         if (!active) return;
         if (resolvedId && people.some((person) => person.id === resolvedId)) {
           setMemberId(resolvedId);
           setStatus('ready');
+          if (currentUserId) {
+            writeCachedMember({
+              userId: currentUserId,
+              email: currentUserEmail,
+              memberId: resolvedId,
+            });
+          }
         } else {
+          await clearCachedMember();
+          if (!active) return;
           setMemberId(null);
           setStatus('unlinked');
         }
-      })
-      .catch((err) => {
+      } catch (err) {
         if (!active) return;
-        setErrorMsg(err?.message || 'Không thể kiểm tra tài khoản thành viên.');
-        setStatus('error');
-      });
+        if (!hasCached) {
+          setErrorMsg(err?.message || 'Không thể kiểm tra tài khoản thành viên.');
+          setStatus('error');
+        }
+      }
+    })();
 
     return () => {
       active = false;
     };
-  }, [client, retryCount]);
+  }, [client, currentUserId, currentUserEmail, retryCount]);
 
   if (status === 'loading') {
     return (
@@ -1323,6 +1357,7 @@ export default function App() {
   const [googleSession, setGoogleSession] = useState(null);
   const [checkingGoogle, setCheckingGoogle] = useState(hasSupabaseConfiguration);
   const [googleAccessToken, setGoogleAccessToken] = useState('');
+  const lastSessionRef = useRef(null);
   const [devMemberId, setDevMemberId] = useState(() => {
     if (!DEV_LOGIN_ENABLED) return null;
     try {
@@ -1352,29 +1387,91 @@ export default function App() {
     const supabase = getGoogleSupabase();
     let active = true;
 
-    supabase.auth.getSession().then(({ data }) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
-      setGoogleSession(data?.session ?? null);
+      if (event === 'SIGNED_OUT') {
+        lastSessionRef.current = null;
+        setGoogleSession(null);
+        clearCachedMember();
+        setCheckingGoogle(false);
+        return;
+      }
+      if (session) {
+        lastSessionRef.current = session;
+        setGoogleSession(session);
+        setCheckingGoogle(false);
+        if (
+          window.location.hash.includes('access_token=') ||
+          window.location.search.includes('code=')
+        ) {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+      }
+    });
+
+    supabase.auth.getSession().then(async ({ data, error }) => {
+      if (!active) return;
+      if (data?.session) {
+        lastSessionRef.current = data.session;
+        setGoogleSession(data.session);
+        setCheckingGoogle(false);
+        return;
+      }
+      if (error || navigator.onLine === false) {
+        const stored = await readStoredSupabaseSession(supabaseUrl);
+        if (!active) return;
+        if (stored) {
+          lastSessionRef.current = stored;
+          setGoogleSession(stored);
+          setCheckingGoogle(false);
+          return;
+        }
+      }
+      lastSessionRef.current = null;
+      setGoogleSession(null);
       setCheckingGoogle(false);
-    }).catch(() => {
+    }).catch(async () => {
       if (!active) return;
+      const stored = await readStoredSupabaseSession(supabaseUrl);
+      if (!active) return;
+      if (stored) {
+        lastSessionRef.current = stored;
+        setGoogleSession(stored);
+      }
       setCheckingGoogle(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setGoogleSession(session ?? null);
-      if (
-        session &&
-        (window.location.hash.includes('access_token=') ||
-          window.location.search.includes('code='))
-      ) {
-        window.history.replaceState({}, document.title, window.location.pathname);
+    const refreshIfNeeded = () => {
+      supabase.auth.startAutoRefresh?.();
+      const session = lastSessionRef.current;
+      if (!session) return;
+      const expiresAtMs = (session.expires_at ?? 0) * 1000;
+      if (!expiresAtMs || expiresAtMs - Date.now() < 5 * 60 * 1000) {
+        supabase.auth.refreshSession().catch(() => {});
       }
-    });
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        refreshIfNeeded();
+      } else if (document.visibilityState === 'hidden') {
+        supabase.auth.stopAutoRefresh?.();
+      }
+    };
+
+    const handlePageShow = () => refreshIfNeeded();
+    const handleOnline = () => refreshIfNeeded();
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pageshow', handlePageShow);
+    window.addEventListener('online', handleOnline);
 
     return () => {
       active = false;
       subscription?.unsubscribe();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pageshow', handlePageShow);
+      window.removeEventListener('online', handleOnline);
     };
   }, []);
 
@@ -1406,6 +1503,7 @@ export default function App() {
   async function signOutGoogle() {
     if (googleAccessToken) revokeGoogleToken(googleAccessToken);
     setGoogleAccessToken('');
+    await clearCachedMember();
     await getGoogleSupabase().auth.signOut();
   }
 
@@ -1448,6 +1546,7 @@ export default function App() {
     return (
       <MemberGate
         client={getGoogleSupabase()}
+        currentUserId={googleSession.user?.id || ''}
         currentUserEmail={googleSession.user?.email || ''}
         onSignOut={signOutGoogle}
         googleAccessToken={googleAccessToken}
