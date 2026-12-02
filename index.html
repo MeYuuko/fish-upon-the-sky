@@ -6,6 +6,19 @@
     <meta name="page-type" content="software" />
     <meta name="site-kind" content="software" />
     <meta name="theme-color" content="#112358" />
+    <script>
+      (function () {
+        var theme = 'dark';
+        try {
+          theme = localStorage.getItem('fish-theme') || 'dark';
+        } catch (e) {}
+        var isDark = theme === 'dark';
+        document.documentElement.classList.toggle('theme-dark', isDark);
+        document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', isDark ? '#112358' : '#F4F5FA');
+      })();
+    </script>
     <meta name="application-name" content="FISH" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

@@ -831,9 +831,12 @@ export function PlannerApp({
     } catch {
       // Ignore storage errors in restricted contexts
     }
+    const isDark = theme === 'dark';
+    document.documentElement.classList.toggle('theme-dark', isDark);
+    document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', theme === 'dark' ? '#112358' : '#F4F5FA');
+      metaTheme.setAttribute('content', isDark ? '#112358' : '#F4F5FA');
     }
   }, [theme]);
   const [showPollModal, setShowPollModal] = useState(false);
