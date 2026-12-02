@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { compressPortraitFile } from '../data/fishProfiles.js';
+import { AvatarPicker } from './FishAvatar.jsx';
 
 const TABS = [
   { id: 'basic', label: 'Cơ bản' },
@@ -83,6 +84,7 @@ function buildInitialDraft(member) {
     birthday: member.birthday || '',
     foodNotes: member.foodNotes || '',
     contact: member.contact || '',
+    avatarId: member.avatarId || '',
     customPhoto: member.customPhoto || '',
     socials: (member.socials || []).map((s, idx) => ({
       id: s.id || `social-${idx}`,
@@ -234,6 +236,7 @@ export default function FishProfileEditor({
       birthday: draft.birthday.trim(),
       foodNotes: draft.foodNotes.trim(),
       contact: draft.contact.trim(),
+      avatarId: draft.avatarId,
       customPhoto: draft.customPhoto,
       socials: draft.socials
         .map((s) => ({
@@ -344,6 +347,16 @@ export default function FishProfileEditor({
 
             {tab === 'basic' && (
               <div className="fpe-section">
+                <div className="fpe-avatar-section">
+                  <span className="fpe-kicker">Avatar hiển thị trong nhóm</span>
+                  <AvatarPicker
+                    memberName={draft.nickname || member.name}
+                    value={draft.avatarId}
+                    onChange={(id) => setDraft((prev) => ({ ...prev, avatarId: id }))}
+                    reduceMotion={reduceMotion}
+                    compact
+                  />
+                </div>
                 <div className="fpe-photo-card">
                   <img
                     src={previewPhoto}

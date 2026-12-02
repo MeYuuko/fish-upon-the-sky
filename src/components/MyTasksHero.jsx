@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import FishAvatar from './FishAvatar.jsx';
 import {
   AnimatePresence,
   MotionConfig,
@@ -1812,7 +1813,7 @@ function MembersStrip() {
             transition={{ duration: 0.45, delay: ENTRANCE.trust + 0.06 + index * 0.05, ease: EASE }}
           >
             <button type="button" className="mt-member-chip" onClick={() => onNavigate('members')}>
-              <span className={`avatar avatar-${person.color} avatar-small`}>{person.name.slice(0, 1)}</span>
+              <FishAvatar person={person} size="sm" />
               <span>{person.nickname || person.name}</span>
             </button>
           </motion.li>

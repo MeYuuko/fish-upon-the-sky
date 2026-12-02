@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import BrandIcon from './BrandIcon.jsx';
+import FishAvatar from './FishAvatar.jsx';
+import GradientWave from './GradientWave.jsx';
 import { compressImageFile, getPreferredImageFormat } from '../data/images.js';
 import {
   BubbleLayer,
-  PondSurface,
   RippleBurst,
   TideWave,
   haptic,
@@ -12,16 +13,6 @@ import {
 } from './PondEffects.jsx';
 
 const ECHO_EMOJIS = ['✦', '🌊', '🍋', '🔥', '🫶', '📸'];
-
-function depthClass(createdAt) {
-  const ts = new Date(createdAt).getTime();
-  if (Number.isNaN(ts)) return 'depth-surface';
-  const ageHours = Math.max(0, (Date.now() - ts) / 3600000);
-  if (ageHours < 24) return 'depth-surface';
-  if (ageHours < 72) return 'depth-shallow';
-  if (ageHours < 168) return 'depth-mid';
-  return 'depth-deep';
-}
 
 const BRAND_RIPPLE_ICONS = {
   ripple: 'futs-wave',
@@ -98,32 +89,29 @@ function RippleIcon({ name, size = 16 }) {
         <path d="M3 21v-4h4" />
       </>
     ),
+    back: <path d="M19 12H5M11 6l-6 6 6 6" />,
+    notes: (
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9a2.5 2.5 0 0 1-2.5 2.5H9l-5 4V5.5Z" />
+    ),
+    more: (
+      <>
+        <circle cx="6" cy="12" r="1.5" fill="currentColor" stroke="none" />
+        <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+        <circle cx="18" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      </>
+    ),
+    chevronUp: <path d="m6 15 6-6 6 6" />,
+    chevronDown: <path d="m6 9 6 6 6-6" />,
+    users: (
+      <>
+        <circle cx="9" cy="8" r="3" />
+        <path d="M3.5 19a5.5 5.5 0 0 1 11 0" />
+        <circle cx="16.5" cy="9" r="2.2" />
+        <path d="M16 14.2a4.5 4.5 0 0 1 4.5 4.8" />
+      </>
+    ),
   };
   return <svg {...common}>{paths[name]}</svg>;
-}
-
-function useIsTouchCameraDevice() {
-  const [isTouch, setIsTouch] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    const coarse = window.matchMedia?.('(pointer: coarse)')?.matches ?? false;
-    const uaTouch = /iPad|iPhone|iPod|Android/i.test(navigator.userAgent || '');
-    const iPadDesktopUa = navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1;
-    return coarse || uaTouch || iPadDesktopUa;
-  });
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
-    const mql = window.matchMedia('(pointer: coarse)');
-    const update = () => {
-      const uaTouch = /iPad|iPhone|iPod|Android/i.test(navigator.userAgent || '');
-      const iPadDesktopUa = navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1;
-      setIsTouch(mql.matches || uaTouch || iPadDesktopUa);
-    };
-    mql.addEventListener?.('change', update);
-    return () => mql.removeEventListener?.('change', update);
-  }, []);
-
-  return isTouch;
 }
 
 function formatRelativeTime(iso) {
@@ -165,6 +153,8 @@ export function DropRippleModal({ outings = [], onClose, onSubmit, reduceMotion 
   const [caption, setCaption] = useState('');
   const [place, setPlace] = useState('');
   const [tripId, setTripId] = useState('');
+  const [showPlace, setShowPlace] = useState(false);
+  const [showVault, setShowVault] = useState(false);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -329,35 +319,68 @@ export function DropRippleModal({ outings = [], onClose, onSubmit, reduceMotion 
           maxLength={120}
         />
 
-        <div className="modal-two-col">
-          <label className="field-label" htmlFor="ripple-place">
-            Where are you?
-            <input
-              id="ripple-place"
-              className="text-input"
-              placeholder="Hồ Tây, Phố cổ, Home Studio…"
-              value={place}
-              onChange={(e) => setPlace(e.target.value)}
-              maxLength={60}
-            />
-          </label>
-          <label className="field-label" htmlFor="ripple-trip">
-            Also keep in Trip Vault
-            <select
-              id="ripple-trip"
-              className="text-input"
-              value={tripId}
-              onChange={(e) => setTripId(e.target.value)}
+        <div className="locket-optional-pills">
+          <button
+            type="button"
+            className={`locket-opt-pill${showPlace || place ? ' is-active' : ''}`}
+            aria-expanded={showPlace}
+            onClick={() => setShowPlace((v) => !v)}
+          >
+            <RippleIcon name="pin" size={14} />
+            <span>{place.trim() ? place.trim() : 'Location'}</span>
+          </button>
+          {outings.length > 0 && (
+            <button
+              type="button"
+              className={`locket-opt-pill${showVault || tripId ? ' is-active' : ''}`}
+              aria-expanded={showVault}
+              onClick={() => setShowVault((v) => !v)}
             >
-              <option value="">Just on Ripples</option>
-              {outings.map((trip) => (
-                <option key={trip.id} value={trip.id}>
-                  {trip.title}
-                </option>
-              ))}
-            </select>
-          </label>
+              <RippleIcon name="folder" size={14} />
+              <span>
+                {tripId
+                  ? `Vault: ${outings.find((t) => t.id === tripId)?.title || 'Selected'}`
+                  : 'Trip Vault'}
+              </span>
+            </button>
+          )}
         </div>
+
+        {(showPlace || showVault) && (
+          <div className="locket-optional-drawer">
+            {showPlace && (
+              <label className="field-label" htmlFor="ripple-place">
+                Where are you?
+                <input
+                  id="ripple-place"
+                  className="text-input"
+                  placeholder="Hồ Tây, Phố cổ, Home Studio…"
+                  value={place}
+                  onChange={(e) => setPlace(e.target.value)}
+                  maxLength={60}
+                />
+              </label>
+            )}
+            {showVault && outings.length > 0 && (
+              <label className="field-label" htmlFor="ripple-trip">
+                Also keep in Trip Vault
+                <select
+                  id="ripple-trip"
+                  className="text-input"
+                  value={tripId}
+                  onChange={(e) => setTripId(e.target.value)}
+                >
+                  <option value="">Just on Ripples</option>
+                  {outings.map((trip) => (
+                    <option key={trip.id} value={trip.id}>
+                      {trip.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
 
         {error && (
           <p className="gcal-error" role="alert">
@@ -432,9 +455,7 @@ export function LatestRippleWidget({
             </button>
             <div className="home-ripple-body">
               <div className="home-ripple-meta">
-                <span className={`avatar avatar-${sender?.color || 'blue'} avatar-small`}>
-                  {(sender?.nickname || sender?.name || 'F').slice(0, 1)}
-                </span>
+                <FishAvatar person={sender} size="sm" />
                 <strong>{sender?.nickname || sender?.name || 'Fish'}</strong>
                 <span className="home-ripple-dot" aria-hidden="true">·</span>
                 <span>{formatRelativeTime(latestRipple.createdAt)}</span>
@@ -493,16 +514,27 @@ export function LatestRippleWidget({
   );
 }
 
-function LiveRippleCamera({ outings = [], onCreateRipple }) {
+function LiveRippleCamera({
+  outings = [],
+  onCreateRipple,
+  isActiveSlide = true,
+  captureSignal = 0,
+  onRippleCreated,
+  onScrollToFeed,
+  feedCount = 0,
+}) {
   const [facingMode, setFacingMode] = useState('environment');
   const [capturedUrl, setCapturedUrl] = useState('');
   const [caption, setCaption] = useState('');
   const [place, setPlace] = useState('');
   const [tripId, setTripId] = useState('');
+  const [showPlace, setShowPlace] = useState(false);
+  const [showVault, setShowVault] = useState(false);
   const [cameraError, setCameraError] = useState('');
   const [cameraReady, setCameraReady] = useState(false);
   const [sending, setSending] = useState(false);
   const [dropping, setDropping] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [shutterPulse, setShutterPulse] = useState(0);
   const [retrySeed, setRetrySeed] = useState(0);
 
@@ -510,6 +542,7 @@ function LiveRippleCamera({ outings = [], onCreateRipple }) {
   const streamRef = useRef(null);
   const nativeCamRef = useRef(null);
   const libraryRef = useRef(null);
+  const prevSignalRef = useRef(captureSignal);
 
   const stopStream = () => {
     if (streamRef.current) {
@@ -523,13 +556,13 @@ function LiveRippleCamera({ outings = [], onCreateRipple }) {
   };
 
   useEffect(() => {
-    if (capturedUrl) {
+    if (!isActiveSlide || capturedUrl) {
       stopStream();
       return undefined;
     }
 
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setCameraError('Live viewfinder is unavailable on this browser. Use Native Camera or Library below.');
+      setCameraError('Live camera unavailable on this browser. Drop or upload a photo below.');
       return undefined;
     }
 
@@ -561,8 +594,8 @@ function LiveRippleCamera({ outings = [], onCreateRipple }) {
         if (cancelled) return;
         const msg =
           err?.name === 'NotAllowedError'
-            ? 'Camera permission was blocked. Allow camera access or pick a photo below.'
-            : 'Could not open the live camera. You can still capture or upload below.';
+            ? 'Camera permission blocked. Allow access or drop/upload a photo below.'
+            : 'No live camera detected. Drop or pick a photo from your device.';
         setCameraError(msg);
       }
     };
@@ -572,7 +605,7 @@ function LiveRippleCamera({ outings = [], onCreateRipple }) {
     const handleVisibility = () => {
       if (document.visibilityState === 'hidden') {
         stopStream();
-      } else if (!cancelled && !capturedUrl) {
+      } else if (!cancelled && isActiveSlide && !capturedUrl) {
         setRetrySeed((s) => s + 1);
       }
     };
@@ -583,7 +616,7 @@ function LiveRippleCamera({ outings = [], onCreateRipple }) {
       document.removeEventListener('visibilitychange', handleVisibility);
       stopStream();
     };
-  }, [facingMode, capturedUrl, retrySeed]);
+  }, [facingMode, capturedUrl, retrySeed, isActiveSlide]);
 
   const handleCapture = () => {
     const video = videoRef.current;
@@ -613,6 +646,15 @@ function LiveRippleCamera({ outings = [], onCreateRipple }) {
     haptic(12);
   };
 
+  useEffect(() => {
+    if (captureSignal !== prevSignalRef.current) {
+      prevSignalRef.current = captureSignal;
+      if (isActiveSlide && cameraReady && !capturedUrl) {
+        handleCapture();
+      }
+    }
+  });
+
   const handleFilePick = async (file) => {
     if (!file) return;
     setCameraError('');
@@ -626,6 +668,8 @@ function LiveRippleCamera({ outings = [], onCreateRipple }) {
 
   const handleRetake = () => {
     setCapturedUrl('');
+    setShowPlace(false);
+    setShowVault(false);
   };
 
   const handleSend = async (event) => {
@@ -647,8 +691,11 @@ function LiveRippleCamera({ outings = [], onCreateRipple }) {
           setCaption('');
           setPlace('');
           setTripId('');
+          setShowPlace(false);
+          setShowVault(false);
           setDropping(false);
-        }, 450);
+          onRippleCreated?.(created);
+        }, 420);
       }
     } finally {
       setSending(false);
@@ -656,7 +703,10 @@ function LiveRippleCamera({ outings = [], onCreateRipple }) {
   };
 
   return (
-    <section className="ripple-live-card" aria-label="Live ripple camera">
+    <div
+      className={`locket-stage locket-camera-stage${capturedUrl ? ' is-reviewing' : ''}`}
+      aria-label="Live ripple camera"
+    >
       <HudCorners />
       <input
         ref={nativeCamRef}
@@ -680,35 +730,47 @@ function LiveRippleCamera({ outings = [], onCreateRipple }) {
         }}
       />
 
-      <div className="ripple-live-stage">
+      <div
+        className={`locket-photo-frame locket-camera-frame${dragging ? ' is-dragging' : ''}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          handleFilePick(e.dataTransfer.files?.[0]);
+        }}
+      >
         <RippleBurst trigger={shutterPulse} tone="citrus" />
         {capturedUrl ? (
           <img
             src={capturedUrl}
             alt="Captured ripple preview"
-            className={`ripple-live-media${dropping ? ' is-dropping' : ''}`}
+            className={`locket-media${dropping ? ' is-dropping' : ''}`}
           />
         ) : cameraError ? (
-          <div className="ripple-live-fallback">
+          <div className="locket-camera-fallback">
             <span className="ripple-dropzone-mark">
               <RippleIcon name="ripple" size={24} />
             </span>
-            <strong>Camera unavailable</strong>
+            <strong>Drop a frame</strong>
             <p>{cameraError}</p>
             <div className="ripple-source-actions">
               <button
                 type="button"
                 className="button button-primary"
-                onClick={() => nativeCamRef.current?.click()}
+                onClick={() => libraryRef.current?.click()}
               >
-                <RippleIcon name="camera" size={16} /> Native Camera
+                <RippleIcon name="upload" size={16} /> Choose photo
               </button>
               <button
                 type="button"
                 className="button button-secondary"
-                onClick={() => libraryRef.current?.click()}
+                onClick={() => nativeCamRef.current?.click()}
               >
-                <RippleIcon name="upload" size={16} /> Library
+                <RippleIcon name="camera" size={16} /> Device cam
               </button>
               <button
                 type="button"
@@ -726,7 +788,7 @@ function LiveRippleCamera({ outings = [], onCreateRipple }) {
               autoPlay
               playsInline
               muted
-              className={`ripple-live-media${facingMode === 'user' ? ' is-mirrored' : ''}`}
+              className={`locket-media${facingMode === 'user' ? ' is-mirrored' : ''}`}
             />
             <span className="ripple-live-pill">
               <i aria-hidden="true" />
@@ -737,7 +799,7 @@ function LiveRippleCamera({ outings = [], onCreateRipple }) {
       </div>
 
       {!capturedUrl ? (
-        <div className="ripple-live-controls">
+        <div className="locket-camera-controls">
           <button
             type="button"
             className="ripple-cam-side-btn"
@@ -769,39 +831,73 @@ function LiveRippleCamera({ outings = [], onCreateRipple }) {
           </button>
         </div>
       ) : (
-        <form className="ripple-live-review-form" onSubmit={handleSend}>
+        <form className="locket-review-form" onSubmit={handleSend}>
           <input
-            className="text-input"
+            className="text-input locket-caption-input"
             placeholder="Add a caption…"
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
             maxLength={120}
           />
-          <div className="ripple-live-review-meta">
-            <input
-              className="text-input"
-              placeholder="Where are you?"
-              value={place}
-              onChange={(e) => setPlace(e.target.value)}
-              maxLength={60}
-            />
+
+          <div className="locket-optional-pills">
+            <button
+              type="button"
+              className={`locket-opt-pill${showPlace || place ? ' is-active' : ''}`}
+              aria-expanded={showPlace}
+              onClick={() => setShowPlace((v) => !v)}
+            >
+              <RippleIcon name="pin" size={14} />
+              <span>{place.trim() ? place.trim() : 'Location'}</span>
+            </button>
             {outings.length > 0 && (
-              <select
-                className="text-input"
-                value={tripId}
-                onChange={(e) => setTripId(e.target.value)}
-                aria-label="Also keep in Trip Vault"
+              <button
+                type="button"
+                className={`locket-opt-pill${showVault || tripId ? ' is-active' : ''}`}
+                aria-expanded={showVault}
+                onClick={() => setShowVault((v) => !v)}
               >
-                <option value="">Just on Ripples</option>
-                {outings.map((trip) => (
-                  <option key={trip.id} value={trip.id}>
-                    Vault: {trip.title}
-                  </option>
-                ))}
-              </select>
+                <RippleIcon name="folder" size={14} />
+                <span>
+                  {tripId
+                    ? `Vault: ${outings.find((t) => t.id === tripId)?.title || 'Selected'}`
+                    : 'Vault'}
+                </span>
+              </button>
             )}
           </div>
-          <div className="ripple-live-review-actions">
+
+          {(showPlace || showVault) && (
+            <div className="locket-optional-drawer">
+              {showPlace && (
+                <input
+                  className="text-input"
+                  placeholder="Where are you?"
+                  value={place}
+                  onChange={(e) => setPlace(e.target.value)}
+                  maxLength={60}
+                  aria-label="Where are you?"
+                />
+              )}
+              {showVault && outings.length > 0 && (
+                <select
+                  className="text-input"
+                  value={tripId}
+                  onChange={(e) => setTripId(e.target.value)}
+                  aria-label="Also keep in Trip Vault"
+                >
+                  <option value="">Just on Ripples</option>
+                  {outings.map((trip) => (
+                    <option key={trip.id} value={trip.id}>
+                      Vault: {trip.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
+
+          <div className="locket-review-actions">
             <button type="button" className="button button-secondary" onClick={handleRetake}>
               Retake
             </button>
@@ -811,7 +907,21 @@ function LiveRippleCamera({ outings = [], onCreateRipple }) {
           </div>
         </form>
       )}
-    </section>
+
+      {feedCount > 0 ? (
+        <button
+          type="button"
+          className="locket-scroll-cue"
+          onClick={onScrollToFeed}
+          aria-label={`Scroll down to ${feedCount} ripples`}
+        >
+          <span>Scroll for {String(feedCount).padStart(2, '0')} ripples</span>
+          <RippleIcon name="chevronDown" size={16} />
+        </button>
+      ) : (
+        <span className="locket-scroll-cue is-muted">Drop the first ripple to start the pond</span>
+      )}
+    </div>
   );
 }
 
@@ -933,12 +1043,15 @@ function PondCalendarModal({
   );
 }
 
+const DARK_WAVE_COLORS = ['#091433', '#004499', '#0192C6', '#112358'];
+const LIGHT_WAVE_COLORS = ['#F4F5FA', '#D4EAFF', '#0192C6', '#E5F2FF'];
+
 export default function RipplesView({
   ripples = [],
   members = [],
   outings = [],
   currentMemberId,
-  onOpenComposer,
+  theme = 'dark',
   onCreateRipple,
   onDeleteRipple,
   onToggleReaction,
@@ -946,20 +1059,25 @@ export default function RipplesView({
   onDeleteNote,
   onSaveToVault,
   onOpenVault,
+  onExit,
 }) {
   const reduceMotion = useReducedMotion();
-  const isTouchDevice = useIsTouchCameraDevice();
   const [showCalendar, setShowCalendar] = useState(false);
+  const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [memberFilter, setMemberFilter] = useState('all');
-  const [selectedId, setSelectedId] = useState('');
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [notesRippleId, setNotesRippleId] = useState('');
+  const [optionsRippleId, setOptionsRippleId] = useState('');
   const [noteInput, setNoteInput] = useState('');
   const [vaultTripId, setVaultTripId] = useState(() => outings[0]?.id || '');
   const [savedNotice, setSavedNotice] = useState('');
   const [monthOffset, setMonthOffset] = useState(0);
   const [freshId, setFreshId] = useState('');
+  const [doubleTapBurst, setDoubleTapBurst] = useState(0);
+  const [captureSignal, setCaptureSignal] = useState(0);
   const [tideWave, setTideWave] = useState(null);
 
-  const spotlightRef = useRef(null);
+  const feedRef = useRef(null);
   const knownIdsRef = useRef(null);
 
   const { bubbles, spawnBubble } = useBubbles();
@@ -1008,11 +1126,6 @@ export default function RipplesView({
     return ripples.filter((r) => r.memberId === memberFilter);
   }, [ripples, memberFilter]);
 
-  const spotlightRipple = useMemo(() => {
-    if (filteredRipples.length === 0) return null;
-    return filteredRipples.find((r) => r.id === selectedId) || filteredRipples[0];
-  }, [filteredRipples, selectedId]);
-
   const countsByMember = useMemo(() => {
     const counts = {};
     for (const r of ripples) {
@@ -1021,29 +1134,133 @@ export default function RipplesView({
     return counts;
   }, [ripples]);
 
-  const focusRipple = (rippleId) => {
-    setSelectedId(rippleId);
-    window.setTimeout(() => {
-      spotlightRef.current?.scrollIntoView({
-        behavior: reduceMotion ? 'auto' : 'smooth',
-        block: 'nearest',
-      });
-    }, 40);
+  const notesRipple = useMemo(
+    () => ripples.find((r) => r.id === notesRippleId) || null,
+    [ripples, notesRippleId],
+  );
+  const optionsRipple = useMemo(
+    () => ripples.find((r) => r.id === optionsRippleId) || null,
+    [ripples, optionsRippleId],
+  );
+
+  const scrollToSlide = (index) => {
+    const container = feedRef.current;
+    if (!container) return;
+    const clamped = Math.max(0, Math.min(filteredRipples.length, index));
+    const target = container.querySelector(`[data-slide-index="${clamped}"]`);
+    target?.scrollIntoView({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      block: 'start',
+    });
   };
+
+  const focusRipple = (rippleId) => {
+    const idx = filteredRipples.findIndex((r) => r.id === rippleId);
+    if (idx >= 0) {
+      scrollToSlide(idx + 1);
+    }
+  };
+
+  // Track active slide via IntersectionObserver
+  useEffect(() => {
+    const container = feedRef.current;
+    if (!container || typeof IntersectionObserver === 'undefined') return undefined;
+    const slides = container.querySelectorAll('[data-slide-index]');
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
+            const idx = Number(entry.target.getAttribute('data-slide-index'));
+            if (!Number.isNaN(idx)) setActiveSlide(idx);
+          }
+        }
+      },
+      { root: container, threshold: 0.6 },
+    );
+    slides.forEach((slide) => observer.observe(slide));
+    return () => observer.disconnect();
+  }, [filteredRipples.length]);
+
+  // Preload upcoming ripple images for smooth Shorts/Reels scrolling
+  useEffect(() => {
+    if (typeof Image === 'undefined') return;
+    const candidates = [filteredRipples[activeSlide], filteredRipples[activeSlide + 1]];
+    candidates.forEach((item) => {
+      if (item?.imageUrl) {
+        const img = new Image();
+        img.src = item.imageUrl;
+      }
+    });
+  }, [activeSlide, filteredRipples]);
+
+  // Keyboard navigation for Laptop & PC
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      const tag = event.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target?.isContentEditable) {
+        if (event.key === 'Escape') {
+          event.target.blur?.();
+        }
+        return;
+      }
+
+      if (event.key === 'Escape') {
+        if (notesRippleId) {
+          setNotesRippleId('');
+        } else if (optionsRippleId) {
+          setOptionsRippleId('');
+        } else if (showFilterMenu) {
+          setShowFilterMenu(false);
+        } else if (!showCalendar) {
+          onExit?.();
+        }
+        return;
+      }
+
+      if (notesRippleId || optionsRippleId || showCalendar || showFilterMenu) return;
+
+      if (event.key === 'ArrowDown' || event.key === 'j' || event.key === 'J') {
+        event.preventDefault();
+        scrollToSlide(activeSlide + 1);
+      } else if (event.key === 'ArrowUp' || event.key === 'k' || event.key === 'K') {
+        event.preventDefault();
+        scrollToSlide(activeSlide - 1);
+      } else if (event.code === 'Space' && activeSlide === 0) {
+        event.preventDefault();
+        setCaptureSignal((s) => s + 1);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeSlide, filteredRipples.length, notesRippleId, optionsRippleId, showCalendar, showFilterMenu, onExit]);
 
   const handleSendNote = (event) => {
     event.preventDefault();
-    if (!spotlightRipple || !noteInput.trim()) return;
-    onAddNote?.(spotlightRipple.id, noteInput);
+    if (!notesRipple || !noteInput.trim()) return;
+    onAddNote?.(notesRipple.id, noteInput);
     setNoteInput('');
   };
 
   const handleKeepInVault = async () => {
-    if (!spotlightRipple || !vaultTripId) return;
-    await onSaveToVault?.(spotlightRipple, vaultTripId);
+    if (!optionsRipple || !vaultTripId) return;
+    await onSaveToVault?.(optionsRipple, vaultTripId);
     const targetTrip = outings.find((o) => o.id === vaultTripId);
     setSavedNotice(`Kept in "${targetTrip?.title || 'Trip Vault'}"`);
     window.setTimeout(() => setSavedNotice(''), 2500);
+  };
+
+  const handleDoubleTapReaction = (ripple, event) => {
+    const list = ripple.reactions?.['✦'] ?? [];
+    const active = list.includes(currentMemberId);
+    setDoubleTapBurst(Date.now());
+    haptic(12);
+    if (event) {
+      spawnBubble('✦', event.clientX || window.innerWidth / 2, event.clientY || window.innerHeight / 2);
+    }
+    if (!active) {
+      onToggleReaction?.(ripple.id, '✦');
+    }
   };
 
   // Pond Calendar calculations
@@ -1071,324 +1288,485 @@ export default function RipplesView({
     return map;
   }, [filteredRipples, monthPrefix]);
 
-  const spotlightSender = spotlightRipple ? memberMap[spotlightRipple.memberId] : null;
-  const isOwner = spotlightRipple?.memberId === currentMemberId;
+  const activeFilterMember = memberFilter === 'all' ? null : memberMap[memberFilter];
+  const notesSender = notesRipple ? memberMap[notesRipple.memberId] : null;
+  const optionsIsOwner = optionsRipple?.memberId === currentMemberId;
+
+  const waveColors = theme === 'dark' ? DARK_WAVE_COLORS : LIGHT_WAVE_COLORS;
 
   return (
-    <section className="page-section ripples-page pond-page">
-      <PondSurface reduceMotion={reduceMotion} />
+    <section className="locket-shell" aria-label="Ripples standalone feed">
+      <GradientWave
+        colors={waveColors}
+        reduceMotion={reduceMotion}
+        darkenTop={theme === 'dark'}
+        shadowPower={7}
+        deform={{ incline: 0.35, noiseAmp: 260, noiseFlow: 4.5 }}
+      />
+      <div className="locket-wave-veil" aria-hidden="true" />
       <BubbleLayer bubbles={bubbles} />
       <TideWave wave={tideWave} onDone={() => setTideWave(null)} />
 
-      <div className="page-title-row">
-        <div>
-          <span className="eyebrow">Pond ripples · Live</span>
-          <h1>Ripples</h1>
-          <p>Drop a frame into the pond — the other six feel the ripple in real time. Older frames sink slowly; keepers rise into Trip Vault.</p>
-        </div>
-
-        <div className="ripples-head-actions">
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={() => setShowCalendar(true)}
-          >
-            <RippleIcon name="calendar" size={17} /> Tide Calendar
-          </button>
-
-          {!isTouchDevice && (
-            <button type="button" className="button button-primary" onClick={onOpenComposer}>
-              <RippleIcon name="camera" size={18} /> Drop a ripple
-            </button>
-          )}
-        </div>
-      </div>
-
-      {isTouchDevice && (
-        <LiveRippleCamera outings={outings} onCreateRipple={onCreateRipple} />
-      )}
-
-      <div className="ripples-filter-strip" role="group" aria-label="Filter ripples by member">
+      {/* Floating Locket Top Bar */}
+      <header className="locket-topbar">
         <button
           type="button"
-          className={`ripples-filter-chip${memberFilter === 'all' ? ' is-active' : ''}`}
-          aria-pressed={memberFilter === 'all'}
-          onClick={() => setMemberFilter('all')}
+          className="locket-top-btn"
+          onClick={onExit}
+          aria-label="Back to workspace"
         >
-          <span>All</span>
-          <strong>{String(ripples.length).padStart(2, '0')}</strong>
+          <RippleIcon name="back" size={18} />
+          <span>Back</span>
         </button>
-        {members.map((person) => {
-          const count = countsByMember[person.id] || 0;
-          const active = memberFilter === person.id;
+
+        <div className="locket-filter-wrap">
+          <button
+            type="button"
+            className={`locket-top-pill${memberFilter !== 'all' ? ' is-filtered' : ''}`}
+            aria-expanded={showFilterMenu}
+            onClick={() => setShowFilterMenu((v) => !v)}
+          >
+            {activeFilterMember ? (
+              <>
+                <FishAvatar person={activeFilterMember} size="sm" />
+                <span>{activeFilterMember.nickname || activeFilterMember.name}</span>
+              </>
+            ) : (
+              <>
+                <RippleIcon name="users" size={15} />
+                <span>All fishes</span>
+              </>
+            )}
+            <strong>{String(filteredRipples.length).padStart(2, '0')}</strong>
+          </button>
+
+          <AnimatePresence>
+            {showFilterMenu && (
+              <motion.div
+                className="locket-filter-popover"
+                role="menu"
+                aria-label="Filter ripples by member"
+                initial={{ opacity: 0, y: reduceMotion ? 0 : -8, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: reduceMotion ? 0 : -6, scale: 0.96 }}
+                transition={{ duration: reduceMotion ? 0.01 : 0.16 }}
+              >
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={memberFilter === 'all'}
+                  className={`locket-filter-option${memberFilter === 'all' ? ' is-active' : ''}`}
+                  onClick={() => {
+                    setMemberFilter('all');
+                    setShowFilterMenu(false);
+                    scrollToSlide(ripples.length > 0 ? 1 : 0);
+                  }}
+                >
+                  <span>All fishes</span>
+                  <strong>{String(ripples.length).padStart(2, '0')}</strong>
+                </button>
+                {members.map((person) => {
+                  const count = countsByMember[person.id] || 0;
+                  const active = memberFilter === person.id;
+                  return (
+                    <button
+                      key={person.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      className={`locket-filter-option${active ? ' is-active' : ''}`}
+                      onClick={() => {
+                        setMemberFilter(person.id);
+                        setShowFilterMenu(false);
+                        window.setTimeout(() => {
+                          scrollToSlide(count > 0 ? 1 : 0);
+                        }, 30);
+                      }}
+                    >
+                      <span className="locket-filter-person">
+                        <FishAvatar person={person} size="sm" />
+                        <span>{person.nickname || person.name}</span>
+                      </span>
+                      <strong>{String(count).padStart(2, '0')}</strong>
+                    </button>
+                  );
+                })}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        <div className="locket-top-right">
+          <span className="locket-telemetry" aria-live="polite">
+            {activeSlide === 0
+              ? 'LIVE · CAM'
+              : `${String(activeSlide).padStart(2, '0')} / ${String(filteredRipples.length).padStart(2, '0')}`}
+          </span>
+          <button
+            type="button"
+            className="locket-icon-btn"
+            onClick={() => setShowCalendar(true)}
+            aria-label="Open Tide Calendar"
+            title="Tide Calendar"
+          >
+            <RippleIcon name="calendar" size={18} />
+          </button>
+        </div>
+      </header>
+
+      {/* Vertical Shorts/Reels Scroll-Snap Feed */}
+      <div ref={feedRef} className="locket-feed" role="feed" aria-label="Ripples stream">
+        {/* Slide 0: Locket Camera */}
+        <div className="locket-slide locket-slide-camera" data-slide-index="0">
+          <LiveRippleCamera
+            outings={outings}
+            onCreateRipple={onCreateRipple}
+            isActiveSlide={activeSlide === 0}
+            captureSignal={captureSignal}
+            feedCount={filteredRipples.length}
+            onScrollToFeed={() => scrollToSlide(1)}
+            onRippleCreated={() => {
+              if (filteredRipples.length > 0) {
+                window.setTimeout(() => scrollToSlide(1), 80);
+              }
+            }}
+          />
+        </div>
+
+        {/* Slides 1..N: Ripples */}
+        {filteredRipples.map((ripple, index) => {
+          const sender = memberMap[ripple.memberId];
+          const isFresh = ripple.id === freshId;
+          const noteCount = ripple.notes?.length || 0;
           return (
-            <button
-              key={person.id}
-              type="button"
-              className={`ripples-filter-chip${active ? ' is-active' : ''}`}
-              aria-pressed={active}
-              onClick={() => setMemberFilter(person.id)}
+            <article
+              key={ripple.id}
+              className="locket-slide locket-slide-ripple"
+              data-slide-index={index + 1}
+              aria-label={`Ripple by ${sender?.nickname || sender?.name || 'Fish'}`}
             >
-              <span className={`avatar avatar-${person.color} avatar-small`} aria-hidden="true">
-                {(person.nickname || person.name).slice(0, 1)}
-              </span>
-              <span>{person.nickname || person.name}</span>
-              <strong>{String(count).padStart(2, '0')}</strong>
-            </button>
+              <div className="locket-stage">
+                <HudCorners />
+                <div
+                  className={`locket-photo-frame${isFresh ? ' is-fresh' : ''}`}
+                  onDoubleClick={(event) => handleDoubleTapReaction(ripple, event)}
+                >
+                  <img
+                    src={ripple.imageUrl}
+                    alt={ripple.caption || 'Shared sky ripple'}
+                    className="locket-media"
+                    loading={index < 2 ? 'eager' : 'lazy'}
+                    decoding="async"
+                  />
+                  {isFresh && <RippleBurst trigger={freshId} tone="sea" />}
+                  <RippleBurst trigger={doubleTapBurst} tone="citrus" />
+
+                  <div className="locket-card-scrim-top" aria-hidden="true" />
+                  <div className="locket-card-scrim-bottom" aria-hidden="true" />
+
+                  <div className="locket-card-top">
+                    <div className="locket-sender">
+                      <FishAvatar person={sender} size="md" />
+                      <div>
+                        <strong>{sender?.nickname || sender?.name || 'Fish'}</strong>
+                        <span>
+                          {formatRelativeTime(ripple.createdAt)}
+                          {ripple.place ? ` · ${ripple.place}` : ''}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="locket-card-bottom">
+                    {ripple.caption && <p className="locket-caption">{ripple.caption}</p>}
+
+                    <div className="locket-overlay-actions">
+                      <div className="locket-echo-bar" role="group" aria-label="Bubble reactions">
+                        {ECHO_EMOJIS.map((emoji) => {
+                          const list = ripple.reactions?.[emoji] ?? [];
+                          const active = list.includes(currentMemberId);
+                          const names = list
+                            .map((id) => memberMap[id]?.nickname || memberMap[id]?.name || id)
+                            .join(', ');
+                          return (
+                            <button
+                              key={emoji}
+                              type="button"
+                              className={`locket-echo-chip${active ? ' is-active' : ''}`}
+                              aria-pressed={active}
+                              title={names ? `${emoji} ${names}` : `Send ${emoji}`}
+                              onClick={(event) => {
+                                if (!active) {
+                                  const rect = event.currentTarget.getBoundingClientRect();
+                                  spawnBubble(emoji, rect.left + rect.width / 2, rect.top);
+                                  haptic(8);
+                                }
+                                onToggleReaction?.(ripple.id, emoji);
+                              }}
+                            >
+                              <span>{emoji}</span>
+                              {list.length > 0 && <strong>{list.length}</strong>}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="locket-utility-btns">
+                        <button
+                          type="button"
+                          className={`locket-action-btn${noteCount > 0 ? ' has-count' : ''}`}
+                          onClick={() => setNotesRippleId(ripple.id)}
+                          aria-label={`Open notes (${noteCount})`}
+                        >
+                          <RippleIcon name="notes" size={18} />
+                          {noteCount > 0 && <span>{String(noteCount).padStart(2, '0')}</span>}
+                        </button>
+                        <button
+                          type="button"
+                          className="locket-action-btn"
+                          onClick={() => {
+                            setSavedNotice('');
+                            setOptionsRippleId(ripple.id);
+                          }}
+                          aria-label="More options"
+                        >
+                          <RippleIcon name="more" size={18} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </article>
           );
         })}
       </div>
 
-      {filteredRipples.length === 0 ? (
-        <div className="soft-callout ripples-empty-state">
-          <span className="callout-illustration">
-            <RippleIcon name="ripple" size={23} />
-          </span>
-          <div>
-            <strong>No ripples here yet</strong>
-            <p>
-              {isTouchDevice
-                ? 'Use the live camera above to drop what you’re seeing right now.'
-                : 'Tap “Drop a ripple” to share what you’re seeing right now.'}
-            </p>
-          </div>
-          {!isTouchDevice && (
-            <button type="button" className="button button-primary" onClick={onOpenComposer}>
-              <RippleIcon name="camera" size={16} /> Drop a ripple
-            </button>
-          )}
-        </div>
-      ) : (
-        <>
-            {spotlightRipple && (
-              <article ref={spotlightRef} className="ripples-spotlight-card">
-                <HudCorners />
-                <div className="ripples-spotlight-media">
-                  <motion.img
-                    key={spotlightRipple.id}
-                    src={spotlightRipple.imageUrl}
-                    alt={spotlightRipple.caption || 'Selected sky ripple'}
-                    initial={
-                      reduceMotion
-                        ? false
-                        : {
-                            opacity: 0,
-                            y: 18,
-                            scale: 1.04,
-                            filter: 'blur(14px) saturate(0.55) brightness(0.8)',
-                          }
-                    }
-                    animate={{
-                      opacity: 1,
-                      y: 0,
-                      scale: 1,
-                      filter: 'blur(0px) saturate(1) brightness(1)',
-                    }}
-                    transition={{ duration: reduceMotion ? 0.01 : 0.9, ease: [0.22, 1, 0.36, 1] }}
-                  />
+      {/* Tablet / Laptop / PC Navigation Rail */}
+      <aside className="locket-desktop-nav" aria-label="Slide controls">
+        {activeSlide > 0 && (
+          <button
+            type="button"
+            className="locket-rail-btn is-camera"
+            onClick={() => scrollToSlide(0)}
+            aria-label="Jump to camera"
+            title="Camera (top)"
+          >
+            <RippleIcon name="camera" size={18} />
+          </button>
+        )}
+        <button
+          type="button"
+          className="locket-rail-btn"
+          disabled={activeSlide <= 0}
+          onClick={() => scrollToSlide(activeSlide - 1)}
+          aria-label="Previous slide"
+          title="Previous (↑)"
+        >
+          <RippleIcon name="chevronUp" size={18} />
+        </button>
+        <button
+          type="button"
+          className="locket-rail-btn"
+          disabled={activeSlide >= filteredRipples.length}
+          onClick={() => scrollToSlide(activeSlide + 1)}
+          aria-label="Next slide"
+          title="Next (↓)"
+        >
+          <RippleIcon name="chevronDown" size={18} />
+        </button>
+        <span className="locket-key-hint">↑↓ · Space · Esc</span>
+      </aside>
+
+      {/* Slide-up Notes Sheet */}
+      <AnimatePresence>
+        {notesRipple && (
+          <motion.div
+            className="locket-sheet-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onMouseDown={(event) => event.target === event.currentTarget && setNotesRippleId('')}
+          >
+            <motion.section
+              className="locket-sheet"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="locket-notes-title"
+              initial={{ y: reduceMotion ? 0 : '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: reduceMotion ? 0 : '100%' }}
+              transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+            >
+              <div className="locket-sheet-handle" aria-hidden="true" />
+              <div className="locket-sheet-head">
+                <div>
+                  <span className="eyebrow">Float notes</span>
+                  <h2 id="locket-notes-title">
+                    {notesSender?.nickname || notesSender?.name || 'Fish'} ·{' '}
+                    {String(notesRipple.notes?.length || 0).padStart(2, '0')}
+                  </h2>
                 </div>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Close notes"
+                  onClick={() => setNotesRippleId('')}
+                >
+                  <RippleIcon name="close" size={18} />
+                </button>
+              </div>
 
-                <div className="ripples-spotlight-panel">
-                  <div className="ripples-spotlight-top">
-                    <div className="ripples-sender-meta">
-                      <span className={`avatar avatar-${spotlightSender?.color || 'blue'}`}>
-                        {(spotlightSender?.nickname || spotlightSender?.name || 'F').slice(0, 1)}
-                      </span>
-                      <div>
-                        <strong>{spotlightSender?.nickname || spotlightSender?.name || 'Fish'}</strong>
-                        <span>
-                          {formatRelativeTime(spotlightRipple.createdAt)}
-                          {spotlightRipple.place ? ` · ${spotlightRipple.place}` : ''}
-                        </span>
-                      </div>
-                    </div>
-
-                    {isOwner && (
-                      <button
-                        type="button"
-                        className="quiet-button ripples-delete-btn"
-                        onClick={() => onDeleteRipple?.(spotlightRipple.id)}
-                        title="Remove this ripple"
-                      >
-                        <RippleIcon name="trash" size={15} /> Remove
-                      </button>
-                    )}
-                  </div>
-
-                  <p className="ripples-spotlight-caption">
-                    {spotlightRipple.caption || 'A quiet frame shared with the pond.'}
+              <div className="ripples-notes-list locket-sheet-notes">
+                {(notesRipple.notes ?? []).length === 0 ? (
+                  <p className="ripples-notes-empty">
+                    Leave a quick note for {notesSender?.nickname || notesSender?.name || 'the sender'}.
                   </p>
-
-                  <div className="ripples-echo-section">
-                    <span className="ripples-sub-label">Bubbles</span>
-                    <div className="ripple-echo-row" role="group" aria-label="Bubble reactions">
-                      {ECHO_EMOJIS.map((emoji) => {
-                        const list = spotlightRipple.reactions?.[emoji] ?? [];
-                        const active = list.includes(currentMemberId);
-                        const names = list
-                          .map((id) => memberMap[id]?.nickname || memberMap[id]?.name || id)
-                          .join(', ');
-                        return (
+                ) : (
+                  notesRipple.notes.map((note) => {
+                    const author = memberMap[note.memberId];
+                    const canDelete = note.memberId === currentMemberId;
+                    return (
+                      <div key={note.id} className="ripples-note-item">
+                        <div>
+                          <strong>{author?.nickname || author?.name || 'Fish'}</strong>
+                          <span>{note.text}</span>
+                        </div>
+                        {canDelete && (
                           <button
-                            key={emoji}
                             type="button"
-                            className={`ripple-echo-chip${active ? ' is-active' : ''}`}
-                            aria-pressed={active}
-                            title={names ? `${emoji} ${names}` : `Send a bubble ${emoji}`}
-                            onClick={(event) => {
-                              if (!active) {
-                                const rect = event.currentTarget.getBoundingClientRect();
-                                spawnBubble(emoji, rect.left + rect.width / 2, rect.top);
-                                haptic(8);
-                              }
-                              onToggleReaction?.(spotlightRipple.id, emoji);
-                            }}
+                            className="icon-button ripples-note-del"
+                            aria-label="Delete note"
+                            onClick={() => onDeleteNote?.(notesRipple.id, note.id)}
                           >
-                            <span>{emoji}</span>
-                            {list.length > 0 && <strong>{list.length}</strong>}
+                            <RippleIcon name="close" size={13} />
                           </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="ripples-notes-section">
-                    <span className="ripples-sub-label">
-                      Float notes ({String(spotlightRipple.notes?.length || 0).padStart(2, '0')})
-                    </span>
-                    <div className="ripples-notes-list">
-                      {(spotlightRipple.notes ?? []).length === 0 ? (
-                        <p className="ripples-notes-empty">Leave a quick note for {spotlightSender?.nickname || spotlightSender?.name || 'the sender'}.</p>
-                      ) : (
-                        spotlightRipple.notes.map((note) => {
-                          const author = memberMap[note.memberId];
-                          const canDelete = note.memberId === currentMemberId;
-                          return (
-                            <div key={note.id} className="ripples-note-item">
-                              <div>
-                                <strong>{author?.nickname || author?.name || 'Fish'}</strong>
-                                <span>{note.text}</span>
-                              </div>
-                              {canDelete && (
-                                <button
-                                  type="button"
-                                  className="icon-button ripples-note-del"
-                                  aria-label="Delete note"
-                                  onClick={() => onDeleteNote?.(spotlightRipple.id, note.id)}
-                                >
-                                  <RippleIcon name="close" size={13} />
-                                </button>
-                              )}
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-
-                    <form className="ripples-note-form" onSubmit={handleSendNote}>
-                      <input
-                        className="text-input"
-                        placeholder="Write a quick reply…"
-                        value={noteInput}
-                        onChange={(e) => setNoteInput(e.target.value)}
-                        maxLength={140}
-                      />
-                      <button
-                        type="submit"
-                        className="button button-secondary"
-                        disabled={!noteInput.trim()}
-                      >
-                        Send
-                      </button>
-                    </form>
-                  </div>
-
-                  {outings.length > 0 && (
-                    <div className="ripples-vault-bridge">
-                      <span className="ripples-sub-label">Keep in Trip Vault</span>
-                      <div className="ripples-vault-controls">
-                        <select
-                          className="text-input"
-                          value={vaultTripId}
-                          onChange={(e) => setVaultTripId(e.target.value)}
-                          aria-label="Select Trip Vault folder"
-                        >
-                          {outings.map((trip) => (
-                            <option key={trip.id} value={trip.id}>
-                              {trip.title}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          className="button button-secondary"
-                          onClick={handleKeepInVault}
-                        >
-                          <RippleIcon name="folder" size={16} /> Keep
-                        </button>
-                        <button
-                          type="button"
-                          className="quiet-button"
-                          onClick={onOpenVault}
-                        >
-                          Open Vault →
-                        </button>
+                        )}
                       </div>
-                      {savedNotice && (
-                        <p className="ripples-saved-notice" role="status">
-                          <RippleIcon name="check" size={14} /> {savedNotice}
-                        </p>
-                      )}
-                    </div>
+                    );
+                  })
+                )}
+              </div>
+
+              <form className="ripples-note-form" onSubmit={handleSendNote}>
+                <input
+                  className="text-input"
+                  placeholder="Write a quick reply…"
+                  value={noteInput}
+                  onChange={(e) => setNoteInput(e.target.value)}
+                  maxLength={140}
+                  autoFocus
+                />
+                <button
+                  type="submit"
+                  className="button button-primary"
+                  disabled={!noteInput.trim()}
+                >
+                  Send
+                </button>
+              </form>
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Slide-up Options Sheet (Trip Vault & Delete) */}
+      <AnimatePresence>
+        {optionsRipple && (
+          <motion.div
+            className="locket-sheet-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onMouseDown={(event) => event.target === event.currentTarget && setOptionsRippleId('')}
+          >
+            <motion.section
+              className="locket-sheet locket-sheet-compact"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="locket-options-title"
+              initial={{ y: reduceMotion ? 0 : '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: reduceMotion ? 0 : '100%' }}
+              transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+            >
+              <div className="locket-sheet-handle" aria-hidden="true" />
+              <div className="locket-sheet-head">
+                <div>
+                  <span className="eyebrow">Ripple options</span>
+                  <h2 id="locket-options-title">Keep or manage</h2>
+                </div>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Close options"
+                  onClick={() => setOptionsRippleId('')}
+                >
+                  <RippleIcon name="close" size={18} />
+                </button>
+              </div>
+
+              {outings.length > 0 && (
+                <div className="ripples-vault-bridge">
+                  <span className="ripples-sub-label">Keep in Trip Vault</span>
+                  <div className="ripples-vault-controls">
+                    <select
+                      className="text-input"
+                      value={vaultTripId}
+                      onChange={(e) => setVaultTripId(e.target.value)}
+                      aria-label="Select Trip Vault folder"
+                    >
+                      {outings.map((trip) => (
+                        <option key={trip.id} value={trip.id}>
+                          {trip.title}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      onClick={handleKeepInVault}
+                    >
+                      <RippleIcon name="folder" size={16} /> Keep
+                    </button>
+                    <button
+                      type="button"
+                      className="quiet-button"
+                      onClick={() => {
+                        setOptionsRippleId('');
+                        onOpenVault?.();
+                      }}
+                    >
+                      Open Vault →
+                    </button>
+                  </div>
+                  {savedNotice && (
+                    <p className="ripples-saved-notice" role="status">
+                      <RippleIcon name="check" size={14} /> {savedNotice}
+                    </p>
                   )}
                 </div>
-              </article>
-            )}
+              )}
 
-            <div className="ripples-grid" aria-label="All ripples">
-              {filteredRipples.map((ripple) => {
-                const sender = memberMap[ripple.memberId];
-                const isSelected = spotlightRipple?.id === ripple.id;
-                const reactionTotal = Object.values(ripple.reactions ?? {}).reduce(
-                  (sum, arr) => sum + arr.length,
-                  0,
-                );
-                const isFresh = ripple.id === freshId;
-                return (
+              {optionsIsOwner && (
+                <div className="locket-sheet-danger">
                   <button
-                    key={ripple.id}
                     type="button"
-                    className={`ripples-grid-card ${depthClass(ripple.createdAt)}${isSelected ? ' is-selected' : ''}${isFresh ? ' is-fresh' : ''}`}
-                    onClick={() => focusRipple(ripple.id)}
+                    className="button button-secondary locket-delete-btn"
+                    onClick={() => {
+                      const id = optionsRipple.id;
+                      setOptionsRippleId('');
+                      onDeleteRipple?.(id);
+                    }}
                   >
-                    <div className="ripples-grid-media">
-                      <img
-                        src={ripple.imageUrl}
-                        alt={ripple.caption || 'Group ripple'}
-                        loading="lazy"
-                        decoding="async"
-                      />
-                      {isFresh && <RippleBurst trigger={freshId} tone="sea" />}
-                      <span className="ripples-grid-time">{formatRelativeTime(ripple.createdAt)}</span>
-                      {reactionTotal > 0 && (
-                        <span className="ripples-grid-echoes">🫧 {reactionTotal}</span>
-                      )}
-                    </div>
-                    <div className="ripples-grid-foot">
-                      <div className="ripples-grid-sender">
-                        <span className={`avatar avatar-${sender?.color || 'blue'} avatar-small`}>
-                          {(sender?.nickname || sender?.name || 'F').slice(0, 1)}
-                        </span>
-                        <strong>{sender?.nickname || sender?.name || 'Fish'}</strong>
-                      </div>
-                      {ripple.caption && <p>{ripple.caption}</p>}
-                    </div>
+                    <RippleIcon name="trash" size={16} /> Remove this ripple
                   </button>
-                );
-              })}
-            </div>
-          </>
-      )}
+                </div>
+              )}
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {showCalendar && (

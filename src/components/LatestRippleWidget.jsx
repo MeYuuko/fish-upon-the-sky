@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import BrandIcon from './BrandIcon.jsx';
+import FishAvatar from './FishAvatar.jsx';
 
 const QUICK_ECHOES = ['✦', '🌊', '🍋'];
 
@@ -72,9 +73,7 @@ export default function LatestRippleWidget({
             </button>
             <div className="home-ripple-body">
               <div className="home-ripple-meta">
-                <span className={`avatar avatar-${sender?.color || 'blue'} avatar-small`}>
-                  {(sender?.nickname || sender?.name || 'F').slice(0, 1)}
-                </span>
+                <FishAvatar person={sender} size="sm" />
                 <strong>{sender?.nickname || sender?.name || 'Fish'}</strong>
                 <span className="home-ripple-dot" aria-hidden="true">·</span>
                 <span>{formatRelativeTime(latestRipple.createdAt)}</span>

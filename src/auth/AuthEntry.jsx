@@ -1,5 +1,6 @@
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import FishAvatar from '../components/FishAvatar.jsx';
 import logoLight from '../../Logo/Logo.svg';
 import logoDark from '../../Logo/Logo white verse.svg';
 
@@ -729,7 +730,7 @@ export default function AuthEntry({
                       onClick={() => onDevLogin(p.id)}
                       title={`Đăng nhập nhanh với tư cách ${p.name}`}
                     >
-                      <span className={`avatar avatar-${p.color} avatar-small`}>{p.name.slice(0, 1)}</span>
+                      <FishAvatar person={p} size="sm" />
                       <span>{p.name}</span>
                     </button>
                   ))}

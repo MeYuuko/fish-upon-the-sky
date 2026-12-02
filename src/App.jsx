@@ -38,6 +38,7 @@ import BeamWordmarkFooter from './components/BeamWordmarkFooter.jsx';
 import LiquidGlassTabBar from './components/LiquidGlassTabBar.jsx';
 import LatestRippleWidget from './components/LatestRippleWidget.jsx';
 import BrandIcon from './components/BrandIcon.jsx';
+import FishAvatar, { AvatarPickerModal } from './components/FishAvatar.jsx';
 import logoLight from '../Logo/Logo.svg';
 import logoDark from '../Logo/Logo white verse.svg';
 
@@ -114,7 +115,7 @@ function DotRule() {
 }
 
 function Avatar({ person, small = false }) {
-  return <span className={`avatar avatar-${person.color}${small ? ' avatar-small' : ''}`} title={person.name}>{person.name.slice(0, 1)}</span>;
+  return <FishAvatar person={person} size={small ? 'sm' : 'md'} />;
 }
 
 function SectionHeading({ kicker, title, action, onAction }) {
@@ -839,6 +840,7 @@ export function PlannerApp({
   const [pollInitialDates, setPollInitialDates] = useState([]);
   const [showRippleModal, setShowRippleModal] = useState(false);
   const [showReplayModal, setShowReplayModal] = useState(false);
+  const [showAvatarModal, setShowAvatarModal] = useState(false);
   const [pushSubscribed, setPushSubscribed] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushToast, setPushToast] = useState('');
@@ -916,10 +918,16 @@ export function PlannerApp({
     saveRippleToVault,
   } = useGroupData(client, currentMemberId, people);
 
+  const lastNonRippleTabRef = useRef('home');
+  const isRipplesStandalone = activeTab === 'ripples';
+
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
   };
   const navigateToTab = (tabId) => {
+    if (tabId !== 'ripples') {
+      lastNonRippleTabRef.current = tabId;
+    }
     setActiveTab(tabId);
     scrollToTop();
   };
@@ -956,7 +964,7 @@ export function PlannerApp({
     setActiveTab('outings');
   };
 
-  return <div className={`app-shell${theme === 'dark' ? ' theme-dark' : ''}`}>
+  return <div className={`app-shell${theme === 'dark' ? ' theme-dark' : ''}${isRipplesStandalone ? ' is-ripples-standalone' : ''}`}>
     <a className="skip-link" href="#main-content">Skip to main content</a>
     <AnimatePresence>
       {showReveal && (
@@ -968,7 +976,8 @@ export function PlannerApp({
       )}
     </AnimatePresence>
 
-    <header className="studio-header">
+    {!isRipplesStandalone && (
+      <header className="studio-header">
       <div className="studio-header-inner">
         <div className="header-left">
           <button type="button" className="brand-lockup" onClick={() => navigateToTab('home')} aria-label="Fish Upon The Sky home">
@@ -1010,10 +1019,16 @@ export function PlannerApp({
             <Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} />
           </button>
 
-          <div className="topbar-member" title={currentUserEmail ? `Signed in as ${currentMember.name} (${currentUserEmail})` : `Signed in as ${currentMember.name}`}>
+          <button
+            type="button"
+            className="topbar-member"
+            onClick={() => setShowAvatarModal(true)}
+            title={currentUserEmail ? `Signed in as ${currentMember.name} (${currentUserEmail}) · Click to change avatar` : `Signed in as ${currentMember.name} · Click to change avatar`}
+            aria-label={`Change avatar for ${displayName}`}
+          >
             <Avatar person={currentMember} small />
             <span>{displayName}</span>
-          </div>
+          </button>
 
           {onSwitchMember && (
             <div className="topbar-dev-switch" title="Chuyển đổi thành viên (Local Dev)">
@@ -1041,6 +1056,7 @@ export function PlannerApp({
         </div>
       </div>
     </header>
+    )}
 
     {passwordResetNotice && <p className="planner-reset-notice">{passwordResetNotice}</p>}
     {pushToast && (
@@ -1124,6 +1140,7 @@ export function PlannerApp({
                   members={members}
                   outings={outings}
                   currentMemberId={currentMemberId}
+                  theme={theme}
                   onOpenComposer={() => setShowRippleModal(true)}
                   onCreateRipple={createRipple}
                   onDeleteRipple={deleteRipple}
@@ -1132,6 +1149,7 @@ export function PlannerApp({
                   onDeleteNote={deleteRippleNote}
                   onSaveToVault={saveRippleToVault}
                   onOpenVault={() => navigateToTab('vault')}
+                  onExit={() => navigateToTab(lastNonRippleTabRef.current || 'home')}
                 />
               </Suspense>
             )}
@@ -1163,22 +1181,26 @@ export function PlannerApp({
           </motion.div>
         </AnimatePresence>
       </main>
-      <BeamWordmarkFooter
-        onNavigate={navigateToTab}
-        onNewPoll={() => setShowPollModal(true)}
-        onScrollTop={scrollToTop}
-      />
+      {!isRipplesStandalone && (
+        <BeamWordmarkFooter
+          onNavigate={navigateToTab}
+          onNewPoll={() => setShowPollModal(true)}
+          onScrollTop={scrollToTop}
+        />
+      )}
     </div>
 
-    <nav className="mobile-nav" aria-label="Mobile navigation">
-      <LiquidGlassTabBar
-        items={navTabs}
-        activeId={activeTab}
-        onChange={navigateToTab}
-        variant="dock"
-        ariaLabel="Mobile navigation"
-      />
-    </nav>
+    {!isRipplesStandalone && (
+      <nav className="mobile-nav" aria-label="Mobile navigation">
+        <LiquidGlassTabBar
+          items={navTabs}
+          activeId={activeTab}
+          onChange={navigateToTab}
+          variant="dock"
+          ariaLabel="Mobile navigation"
+        />
+      </nav>
+    )}
     <AnimatePresence>
       {showPollModal && (
         <NewPollModal
@@ -1217,6 +1239,16 @@ export function PlannerApp({
             reduceMotion={reduceMotion}
           />
         </Suspense>
+      )}
+    </AnimatePresence>
+    <AnimatePresence>
+      {showAvatarModal && (
+        <AvatarPickerModal
+          member={currentMember}
+          reduceMotion={reduceMotion}
+          onClose={() => setShowAvatarModal(false)}
+          onSave={(avatarId) => updateMemberProfile(currentMemberId, { avatarId })}
+        />
       )}
     </AnimatePresence>
   </div>;

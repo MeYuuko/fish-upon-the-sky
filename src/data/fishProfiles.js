@@ -1,4 +1,5 @@
 import baoPhoto from '../assets/photos/bao.jpg';
+import { DEFAULT_MEMBER_AVATARS } from '../components/FishAvatar.jsx';
 import hangPhoto from '../assets/photos/hang.jpg';
 import diemPhoto from '../assets/photos/diem.jpg';
 import quynhPhoto from '../assets/photos/quynh.jpg';
@@ -582,6 +583,10 @@ export function buildMemberProfiles(basePeople, savedMap = {}) {
       id: person.id,
       name: person.name,
       color: person.color,
+      avatarId:
+        typeof saved.avatarId === 'string' && saved.avatarId
+          ? saved.avatarId
+          : DEFAULT_MEMBER_AVATARS[person.id] || 'citrus-beam',
       defaultPhoto: DEFAULT_FISH_PHOTOS[person.id] || '',
       cutoutPhoto: cutout.src,
       cutoutWidth: cutout.width,
@@ -620,6 +625,7 @@ export function serializeMemberProfile(member) {
     foodNotes: member.foodNotes,
     contact: member.contact,
     focus: member.focus,
+    avatarId: member.avatarId || DEFAULT_MEMBER_AVATARS[member.id] || 'citrus-beam',
     customPhoto: member.customPhoto || '',
     socials: member.socials,
     books: member.books,
