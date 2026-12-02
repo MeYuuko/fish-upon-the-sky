@@ -964,7 +964,7 @@ export function PlannerApp({
   const navTabs = navItems.map((item) => {
     if (item.id === 'home') return { ...item, count: pendingTaskCount };
     if (item.id === 'outings') return { ...item, count: outings.length, notice: hasOpenPoll };
-    if (item.id === 'ripples') return { ...item, count: ripples.length, notice: hasRecentRipple };
+    if (item.id === 'ripples') return { ...item, count: ripples.length, notice: hasRecentRipple, featured: true };
     if (item.id === 'splash') return { ...item, count: 4 };
     if (item.id === 'vault') return { ...item, count: outings.length };
     if (item.id === 'members') return { ...item, count: members.length };

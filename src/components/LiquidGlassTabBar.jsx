@@ -30,6 +30,13 @@ export default function LiquidGlassTabBar({
     0,
     items.findIndex((item) => item.id === activeId),
   );
+  const activeItem = items[activeIndex];
+  const isActiveFeatured = Boolean(activeItem?.featured);
+
+  const hideLens = () => {
+    if (lensRef.current) lensRef.current.style.opacity = '0';
+    if (rimRef.current) rimRef.current.style.opacity = '0';
+  };
 
   const applyGeometry = (left, width, stretch = 0) => {
     const lens = lensRef.current;
@@ -56,10 +63,15 @@ export default function LiquidGlassTabBar({
   };
 
   useLayoutEffect(() => {
+    cancelAnimationFrame(rafRef.current);
+
+    if (isActiveFeatured) {
+      hideLens();
+      return;
+    }
+
     const target = measureTarget(activeIndex);
     if (!target) return;
-
-    cancelAnimationFrame(rafRef.current);
 
     if (!curRef.current.ready || reduceMotion) {
       curRef.current = { ...target, ready: true };
@@ -84,12 +96,16 @@ export default function LiquidGlassTabBar({
 
     rafRef.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafRef.current);
-  }, [activeIndex, items.length, reduceMotion]);
+  }, [activeIndex, isActiveFeatured, items.length, reduceMotion]);
 
   useEffect(() => {
     const bar = barRef.current;
     if (!bar) return;
     const ro = new ResizeObserver(() => {
+      if (isActiveFeatured) {
+        hideLens();
+        return;
+      }
       const target = measureTarget(activeIndex);
       if (!target) return;
       curRef.current = { ...target, ready: true };
@@ -97,7 +113,7 @@ export default function LiquidGlassTabBar({
     });
     ro.observe(bar);
     return () => ro.disconnect();
-  }, [activeIndex, overhang]);
+  }, [activeIndex, isActiveFeatured, overhang]);
 
   return (
     <motion.div
@@ -125,7 +141,7 @@ export default function LiquidGlassTabBar({
 
       {items.map((item, idx) => {
         const active = idx === activeIndex;
-        const nudge = active ? 0 : idx < activeIndex ? -2 : 2;
+        const nudge = item.featured || active ? 0 : idx < activeIndex ? -2 : 2;
         return (
           <button
             key={item.id}
@@ -135,16 +151,45 @@ export default function LiquidGlassTabBar({
             type="button"
             role="tab"
             aria-selected={active}
-            className={`lgt-item${active ? ' is-on' : ''}`}
+            aria-label={item.featured ? item.label : undefined}
+            title={item.featured && variant === 'header' ? item.label : undefined}
+            className={`lgt-item${active ? ' is-on' : ''}${item.featured ? ' lgt-item--featured' : ''}${item.notice ? ' has-notice' : ''}`}
             style={{ '--lgt-nudge': `${nudge}px` }}
             onClick={() => onChange?.(item.id)}
           >
-            <BrandIcon name={item.icon} size={20} strokeWidth={1.75} className="lgt-ic" />
-            <span className="lgt-lbl">{item.label}</span>
-            {item.count !== undefined && variant === 'header' && (
-              <sup className="lgt-count">{String(item.count).padStart(2, '0')}</sup>
+            {item.featured ? (
+              <>
+                <span className="lgt-orb" aria-hidden="true">
+                  {item.notice && <span className="lgt-orb-pulse" />}
+                  <BrandIcon
+                    name={item.icon}
+                    size={variant === 'dock' ? 24 : 22}
+                    strokeWidth={2}
+                    className="lgt-ic"
+                  />
+                  {item.notice && <i className="lgt-notice lgt-notice--orb" />}
+                </span>
+                {variant === 'dock' ? (
+                  <span className="lgt-lbl">{item.label}</span>
+                ) : (
+                  <span className="lgt-orb-tip" aria-hidden="true">
+                    {item.label}
+                    {item.count !== undefined && (
+                      <sup className="lgt-count">{String(item.count).padStart(2, '0')}</sup>
+                    )}
+                  </span>
+                )}
+              </>
+            ) : (
+              <>
+                <BrandIcon name={item.icon} size={20} strokeWidth={1.75} className="lgt-ic" />
+                <span className="lgt-lbl">{item.label}</span>
+                {item.count !== undefined && variant === 'header' && (
+                  <sup className="lgt-count">{String(item.count).padStart(2, '0')}</sup>
+                )}
+                {item.notice && <i className="lgt-notice" aria-hidden="true" />}
+              </>
             )}
-            {item.notice && <i className="lgt-notice" aria-hidden="true" />}
           </button>
         );
       })}
