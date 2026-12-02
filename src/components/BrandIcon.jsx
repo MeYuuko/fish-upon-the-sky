@@ -30,6 +30,7 @@ const ALIASES = {
   chat: 'futs-chat',
   notes: 'futs-chat',
   fish: 'futs-fish',
+  splash: 'futs-splash',
   profile: 'futs-profile',
   settings: 'futs-settings',
   idea: 'futs-spark-idea',
@@ -352,6 +353,16 @@ function renderGlyph(id, sw, showFill) {
           {showFill && <polygon points="12,3.5 19.5,7.8 19.5,16.2 12,20.5 4.5,16.2 4.5,7.8" fill={ICON_FILL} />}
           <polygon points="12,3.5 19.5,7.8 19.5,16.2 12,20.5 4.5,16.2 4.5,7.8" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinejoin="miter" />
           <polygon points="12,8.5 15.5,12 12,15.5 8.5,12" fill={ICON_ACCENT} stroke="currentColor" strokeWidth={sw * 0.85} />
+        </>
+      );
+    case 'futs-splash':
+      return (
+        <>
+          {showFill && <polygon points="12,3.5 17,10.5 19.5,15.5 16,20 8,20 4.5,15.5 7,10.5" fill={ICON_FILL} />}
+          <polygon points="12,3.5 17,10.5 19.5,15.5 16,20 8,20 4.5,15.5 7,10.5" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinejoin="miter" />
+          <polyline points="2.5,9 4.5,6.5 6.5,9" fill="none" stroke="currentColor" strokeWidth={sw * 0.85} strokeLinejoin="miter" />
+          <polyline points="17.5,9 19.5,6.5 21.5,9" fill="none" stroke="currentColor" strokeWidth={sw * 0.85} strokeLinejoin="miter" />
+          <path d="M12 10.5 Q12 13.5 15 13.5 Q12 13.5 12 16.5 Q12 13.5 9 13.5 Q12 13.5 12 10.5 Z" fill={ICON_ACCENT} />
         </>
       );
     default:

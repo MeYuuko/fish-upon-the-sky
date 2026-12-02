@@ -45,6 +45,7 @@ import logoDark from '../Logo/Logo white verse.svg';
 const TripVaultView = lazy(() => import('./components/TripVaultView.jsx'));
 const FishesView = lazy(() => import('./components/FishesView.jsx'));
 const RipplesView = lazy(() => import('./components/RipplesView.jsx'));
+const SplashView = lazy(() => import('./components/SplashView.jsx'));
 const DropRippleModal = lazy(() =>
   import('./components/RipplesView.jsx').then((m) => ({ default: m.DropRippleModal })),
 );
@@ -65,6 +66,7 @@ const navItems = [
   { id: 'calendar', label: 'Calendar', icon: 'calendar' },
   { id: 'outings', label: 'Outings', icon: 'spark' },
   { id: 'ripples', label: 'Ripples', icon: 'ripple' },
+  { id: 'splash', label: 'Splash', icon: 'splash' },
   { id: 'vault', label: 'Vault', icon: 'folder' },
   { id: 'members', label: 'Fishes', icon: 'people' },
 ];
@@ -74,6 +76,7 @@ const BRAND_APP_ICONS = new Set([
   'calendar',
   'spark',
   'ripple',
+  'splash',
   'folder',
   'people',
   'link',
@@ -922,7 +925,10 @@ export function PlannerApp({
   } = useGroupData(client, currentMemberId, people);
 
   const lastNonRippleTabRef = useRef('home');
+  const [isSplashStandalone, setIsSplashStandalone] = useState(false);
   const isRipplesStandalone = activeTab === 'ripples';
+  const isSplashFeatureStandalone = activeTab === 'splash' && isSplashStandalone;
+  const hideChrome = isRipplesStandalone || isSplashFeatureStandalone;
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
@@ -930,6 +936,9 @@ export function PlannerApp({
   const navigateToTab = (tabId) => {
     if (tabId !== 'ripples') {
       lastNonRippleTabRef.current = tabId;
+    }
+    if (tabId !== 'splash') {
+      setIsSplashStandalone(false);
     }
     setActiveTab(tabId);
     scrollToTop();
@@ -956,6 +965,7 @@ export function PlannerApp({
     if (item.id === 'home') return { ...item, count: pendingTaskCount };
     if (item.id === 'outings') return { ...item, count: outings.length, notice: hasOpenPoll };
     if (item.id === 'ripples') return { ...item, count: ripples.length, notice: hasRecentRipple };
+    if (item.id === 'splash') return { ...item, count: 4 };
     if (item.id === 'vault') return { ...item, count: outings.length };
     if (item.id === 'members') return { ...item, count: members.length };
     return item;
@@ -967,7 +977,7 @@ export function PlannerApp({
     setActiveTab('outings');
   };
 
-  return <div className={`app-shell${theme === 'dark' ? ' theme-dark' : ''}${isRipplesStandalone ? ' is-ripples-standalone' : ''}`}>
+  return <div className={`app-shell${theme === 'dark' ? ' theme-dark' : ''}${isRipplesStandalone ? ' is-ripples-standalone' : ''}${isSplashFeatureStandalone ? ' is-splash-standalone' : ''}`}>
     <a className="skip-link" href="#main-content">Skip to main content</a>
     <AnimatePresence>
       {showReveal && (
@@ -979,7 +989,7 @@ export function PlannerApp({
       )}
     </AnimatePresence>
 
-    {!isRipplesStandalone && (
+    {!hideChrome && (
       <header className="studio-header">
       <div className="studio-header-inner">
         <div className="header-left">
@@ -1156,6 +1166,18 @@ export function PlannerApp({
                 />
               </Suspense>
             )}
+            {activeTab === 'splash' && (
+              <Suspense fallback={<div className="lazy-fallback" role="status">Opening Splash…</div>}>
+                <SplashView
+                  members={members}
+                  currentMember={currentMember}
+                  outings={outings}
+                  ripples={ripples}
+                  theme={theme}
+                  onStandaloneChange={setIsSplashStandalone}
+                />
+              </Suspense>
+            )}
             {activeTab === 'vault' && (
               <Suspense fallback={<div className="lazy-fallback" role="status">Opening Trip Vault…</div>}>
                 <TripVaultView
@@ -1184,7 +1206,7 @@ export function PlannerApp({
           </motion.div>
         </AnimatePresence>
       </main>
-      {!isRipplesStandalone && (
+      {!hideChrome && (
         <BeamWordmarkFooter
           onNavigate={navigateToTab}
           onNewPoll={() => setShowPollModal(true)}
@@ -1193,7 +1215,7 @@ export function PlannerApp({
       )}
     </div>
 
-    {!isRipplesStandalone && (
+    {!hideChrome && (
       <nav className="mobile-nav" aria-label="Mobile navigation">
         <LiquidGlassTabBar
           items={navTabs}
