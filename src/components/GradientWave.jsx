@@ -592,9 +592,9 @@ export default function GradientWave({
   const noiseFreqKey = `${noiseFrequency[0]},${noiseFrequency[1]}`;
   const deformKey = JSON.stringify(deform || {});
 
-  const stableColors = useMemo(() => colors, [colorsKey]);
-  const stableNoiseFreq = useMemo(() => noiseFrequency, [noiseFreqKey]);
-  const stableDeform = useMemo(() => deform, [deformKey]);
+  const stableColors = useMemo(() => (colorsKey ? colorsKey.split(',') : []), [colorsKey]);
+  const stableNoiseFreq = useMemo(() => noiseFreqKey.split(',').map(Number), [noiseFreqKey]);
+  const stableDeform = useMemo(() => JSON.parse(deformKey), [deformKey]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -603,7 +603,7 @@ export default function GradientWave({
     const canvas = document.createElement('canvas');
     container.appendChild(canvas);
 
-    let gradient = null;
+    let gradient;
     try {
       gradient = new Gradient(canvas, stableColors);
       gradientRef.current = gradient;

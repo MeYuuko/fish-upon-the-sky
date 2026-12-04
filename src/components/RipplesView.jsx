@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import BrandIcon from './BrandIcon.jsx';
 import FishAvatar from './FishAvatar.jsx';
@@ -8,9 +8,8 @@ import {
   BubbleLayer,
   RippleBurst,
   TideWave,
-  haptic,
-  useBubbles,
 } from './PondEffects.jsx';
+import { haptic, useBubbles } from './pondUtils.js';
 
 const ECHO_EMOJIS = ['✦', '🌊', '🍋', '🔥', '🫶', '📸'];
 
@@ -1143,7 +1142,7 @@ export default function RipplesView({
     [ripples, optionsRippleId],
   );
 
-  const scrollToSlide = (index) => {
+  const scrollToSlide = useCallback((index) => {
     const container = feedRef.current;
     if (!container) return;
     const clamped = Math.max(0, Math.min(filteredRipples.length, index));
@@ -1152,7 +1151,7 @@ export default function RipplesView({
       behavior: reduceMotion ? 'auto' : 'smooth',
       block: 'start',
     });
-  };
+  }, [filteredRipples.length, reduceMotion]);
 
   const focusRipple = (rippleId) => {
     const idx = filteredRipples.findIndex((r) => r.id === rippleId);
@@ -1233,7 +1232,7 @@ export default function RipplesView({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeSlide, filteredRipples.length, notesRippleId, optionsRippleId, showCalendar, showFilterMenu, onExit]);
+  }, [activeSlide, filteredRipples.length, notesRippleId, optionsRippleId, showCalendar, showFilterMenu, onExit, scrollToSlide]);
 
   const handleSendNote = (event) => {
     event.preventDefault();

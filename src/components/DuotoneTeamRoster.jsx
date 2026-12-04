@@ -6,7 +6,7 @@ import { motion, useReducedMotion } from 'framer-motion';
  * Fish Upon The Sky's MP174 design tokens with Framer Motion entrance.
  */
 
-export const DEFAULT_LABELS = {
+const DEFAULT_LABELS = {
   pause: 'Pause',
   play: 'Play',
   team: 'The Fishes',
@@ -16,7 +16,7 @@ export const DEFAULT_LABELS = {
   memberLink: 'View fish',
 };
 
-export const PRESETS = {
+const PRESETS = {
   mp174: {
     ground: '#0B1842',
     deep: '#112358',
@@ -65,7 +65,7 @@ export const PRESETS = {
   },
 };
 
-export function resolvePalette(preset, overrides) {
+function resolvePalette(preset, overrides) {
   const base = PRESETS[preset] || PRESETS.mp174;
   const out = Object.assign({}, base);
   if (overrides) {
@@ -77,14 +77,14 @@ export function resolvePalette(preset, overrides) {
   return out;
 }
 
-export function hexToUnit(hex) {
+function hexToUnit(hex) {
   let h = String(hex || '').trim().replace('#', '');
   if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
   if (!/^[0-9a-fA-F]{6}$/.test(h)) return [0, 0, 0];
   return [0, 2, 4].map((i) => Math.round((parseInt(h.slice(i, i + 2), 16) / 255) * 1000) / 1000);
 }
 
-export function mixHex(a, b, t) {
+function mixHex(a, b, t) {
   const x = hexToUnit(a);
   const y = hexToUnit(b);
   return (
@@ -95,14 +95,14 @@ export function mixHex(a, b, t) {
   );
 }
 
-export function tritoneTables(shadow, mid, highlight) {
+function tritoneTables(shadow, mid, highlight) {
   const s = hexToUnit(shadow);
   const m = hexToUnit(mid);
   const h = hexToUnit(highlight);
   return [0, 1, 2].map((c) => `${s[c]} ${m[c]} ${h[c]}`);
 }
 
-export function initials(name) {
+function initials(name) {
   const parts = String(name || '')
     .trim()
     .split(/\s+/)
@@ -113,7 +113,7 @@ export function initials(name) {
   return (first + last).toUpperCase();
 }
 
-export function dealColumns(count, roleCount, columns, minPerColumn) {
+function dealColumns(count, roleCount, columns, minPerColumn) {
   const cols = Math.max(1, Math.floor(columns) || 1);
   const deck = [];
   for (let i = 0; i < count; i++) deck.push({ kind: 'member', index: i });
@@ -145,20 +145,20 @@ export function dealColumns(count, roleCount, columns, minPerColumn) {
   return out;
 }
 
-export function fitTitleSize(available, widestAt100, stretch, min, max) {
+function fitTitleSize(available, widestAt100, stretch, min, max) {
   if (!(available > 0) || !(widestAt100 > 0)) return min;
   const size = (available / (widestAt100 * (stretch > 0 ? stretch : 1))) * 100;
   return Math.max(min, Math.min(max, Math.floor(size * 10) / 10));
 }
 
-export function layoutFor(width, columns) {
+function layoutFor(width, columns) {
   if (width > 0 && width < 700) return 0;
   const wanted = Math.max(2, Math.min(4, Math.round(columns) || 3));
   if (width > 0 && width < 1000) return 2;
   return wanted;
 }
 
-export function splitLines(title) {
+function splitLines(title) {
   return String(title || '')
     .split('\n')
     .map((l) => l.trim())

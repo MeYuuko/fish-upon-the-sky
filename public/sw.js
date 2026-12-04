@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fish-sky-v6';
+const CACHE_NAME = 'fish-sky-v8';
 const APP_SHELL = [
   '/',
   '/index.html',

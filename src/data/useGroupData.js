@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { buildMemberProfiles, DEFAULT_FISH_PHOTOS, serializeMemberProfile } from './fishProfiles.js';
-import groupPhoto from '../assets/photos/group.jpg';
+import groupPhoto from '../assets/photos/group.webp';
 import {
   addBusyDays as apiAddBusyDays,
   addRippleNote as apiAddRippleNote,
@@ -19,6 +19,44 @@ import {
 } from './groupApi.js';
 import { deleteImage, uploadImage } from './images.js';
 import { sendGroupPush } from './pushNotifications.js';
+import {
+  enqueueOfflineOp,
+  flushOfflineQueue,
+  isNetworkError,
+  readCachedSnapshot,
+  readOfflineQueue,
+  writeCachedSnapshot,
+} from './offlineQueue.js';
+
+async function executeQueuedOp(client, op) {
+  const { type, payload } = op;
+  switch (type) {
+    case 'setVote':
+      return apiSetVote(client, payload);
+    case 'setBusyDay':
+      return apiSetBusyDay(client, payload.memberId, payload.day, payload.busy);
+    case 'addBusyDays':
+      return apiAddBusyDays(client, payload.memberId, payload.days);
+    case 'createPoll':
+      return apiCreatePoll(client, payload.poll, payload.outing, payload.memberId);
+    case 'savePoll':
+      return apiSavePoll(client, payload.poll, payload.memberId);
+    case 'saveOuting':
+      return apiSaveOuting(client, payload.outing, payload.memberId);
+    case 'saveProfile':
+      return apiSaveProfile(client, payload.memberId, payload.data);
+    case 'deleteRipple':
+      return apiDeleteRipple(client, payload.rippleId);
+    case 'setRippleReaction':
+      return apiSetRippleReaction(client, payload);
+    case 'addRippleNote':
+      return apiAddRippleNote(client, payload.note);
+    case 'deleteRippleNote':
+      return apiDeleteRippleNote(client, payload.noteId);
+    default:
+      return undefined;
+  }
+}
 
 function isMediaUrlReferenced(url, outingsList, ripplesList) {
   if (!url) return false;
@@ -153,7 +191,16 @@ const SAMPLE_RIPPLES = [
 ];
 
 export function useGroupData(client, currentMemberId, people) {
+  const initialSnapshotRef = useRef(null);
+  if (client && initialSnapshotRef.current === null) {
+    initialSnapshotRef.current = readCachedSnapshot() || false;
+  }
+  const cachedSnap = initialSnapshotRef.current || null;
+
   const [members, setMembers] = useState(() => {
+    if (client && cachedSnap?.profiles) {
+      return buildMemberProfiles(people, cachedSnap.profiles);
+    }
     try {
       const local = !client && localStorage.getItem('fish-local-profiles');
       if (local) return JSON.parse(local);
@@ -161,6 +208,9 @@ export function useGroupData(client, currentMemberId, people) {
     return buildMemberProfiles(people, {});
   });
   const [polls, setPolls] = useState(() => {
+    if (client && Array.isArray(cachedSnap?.polls)) {
+      return cachedSnap.polls;
+    }
     try {
       const local = !client && localStorage.getItem('fish-local-polls');
       if (local) return JSON.parse(local);
@@ -168,6 +218,9 @@ export function useGroupData(client, currentMemberId, people) {
     return !client ? SAMPLE_POLLS : [];
   });
   const [outings, setOutings] = useState(() => {
+    if (client && Array.isArray(cachedSnap?.outings)) {
+      return cachedSnap.outings;
+    }
     try {
       const local = !client && localStorage.getItem('fish-local-outings');
       if (local) return JSON.parse(local);
@@ -175,6 +228,9 @@ export function useGroupData(client, currentMemberId, people) {
     return !client ? SAMPLE_OUTINGS : [];
   });
   const [busyDays, setBusyDays] = useState(() => {
+    if (client && cachedSnap?.busyDays) {
+      return cachedSnap.busyDays;
+    }
     try {
       const local = !client && localStorage.getItem('fish-local-busy');
       if (local) return JSON.parse(local);
@@ -182,6 +238,9 @@ export function useGroupData(client, currentMemberId, people) {
     return !client ? SAMPLE_BUSY_DAYS : {};
   });
   const [ripples, setRipples] = useState(() => {
+    if (client && Array.isArray(cachedSnap?.ripples)) {
+      return cachedSnap.ripples;
+    }
     try {
       const local = !client && localStorage.getItem('fish-local-ripples');
       if (local) return JSON.parse(local);
@@ -190,12 +249,45 @@ export function useGroupData(client, currentMemberId, people) {
   });
   const [loading, setLoading] = useState(Boolean(client));
   const [syncError, setSyncError] = useState('');
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
+  );
+  const [pendingSyncCount, setPendingSyncCount] = useState(() =>
+    client ? readOfflineQueue().length : 0,
+  );
+  const [isFlushingQueue, setIsFlushingQueue] = useState(false);
 
   const stateRef = useRef({ members, polls, outings, busyDays, ripples });
   stateRef.current = { members, polls, outings, busyDays, ripples };
 
   const peopleRef = useRef(people);
   peopleRef.current = people;
+  const flushingRef = useRef(false);
+
+  const persistSnapshot = useCallback((override = {}) => {
+    const cur = stateRef.current;
+    const nextMembers = override.members ?? cur.members;
+    const profiles = {};
+    for (const m of nextMembers) {
+      if (m?.id) profiles[m.id] = serializeMemberProfile(m);
+    }
+    writeCachedSnapshot({
+      profiles,
+      polls: override.polls ?? cur.polls,
+      outings: override.outings ?? cur.outings,
+      busyDays: override.busyDays ?? cur.busyDays,
+      ripples: override.ripples ?? cur.ripples,
+    });
+  }, []);
+
+  const queueMutation = useCallback(
+    (op, snapshotOverride = {}) => {
+      const q = enqueueOfflineOp(op);
+      setPendingSyncCount(q.length);
+      persistSnapshot(snapshotOverride);
+    },
+    [persistSnapshot],
+  );
 
   const refresh = useCallback(async ({ silent = false } = {}) => {
     if (!client) return;
@@ -207,19 +299,54 @@ export function useGroupData(client, currentMemberId, people) {
       setOutings(data.outings);
       setBusyDays(data.busyDays);
       setRipples(data.ripples ?? []);
+      writeCachedSnapshot(data);
     } catch (err) {
-      setSyncError(err?.message || 'Không thể đồng bộ dữ liệu nhóm từ Supabase.');
+      if (!isNetworkError(err)) {
+        setSyncError(err?.message || 'Không thể đồng bộ dữ liệu nhóm từ Supabase.');
+      }
     } finally {
       setLoading(false);
     }
   }, [client]);
+
+  const flushPendingSync = useCallback(async () => {
+    if (!client || flushingRef.current) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    const currentQueue = readOfflineQueue();
+    if (currentQueue.length === 0) {
+      setPendingSyncCount(0);
+      return;
+    }
+
+    flushingRef.current = true;
+    setIsFlushingQueue(true);
+    try {
+      const result = await flushOfflineQueue((op) => executeQueuedOp(client, op));
+      setPendingSyncCount(result.remaining);
+      if (result.errors.length > 0) {
+        setSyncError(result.errors[0]);
+      }
+      if (result.flushed > 0) {
+        await refresh({ silent: true });
+      }
+    } finally {
+      flushingRef.current = false;
+      setIsFlushingQueue(false);
+    }
+  }, [client, refresh]);
 
   useEffect(() => {
     if (!client) return undefined;
     let active = true;
     let debounceTimer = null;
 
-    refresh();
+    if (readOfflineQueue().length > 0 && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+      flushPendingSync().then(() => {
+        if (active) refresh({ silent: true });
+      });
+    } else {
+      refresh();
+    }
 
     const scheduleRefresh = () => {
       if (!active) return;
@@ -230,16 +357,34 @@ export function useGroupData(client, currentMemberId, people) {
     };
 
     const unsubscribe = subscribeGroup(client, scheduleRefresh);
-    const handleFocus = () => scheduleRefresh();
+    const handleFocus = () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine !== false && readOfflineQueue().length > 0) {
+        flushPendingSync();
+      } else {
+        scheduleRefresh();
+      }
+    };
+    const handleOnline = () => {
+      setIsOnline(true);
+      flushPendingSync();
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+
     window.addEventListener('focus', handleFocus);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
 
     return () => {
       active = false;
       if (debounceTimer) window.clearTimeout(debounceTimer);
       window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
       unsubscribe();
     };
-  }, [client, refresh]);
+  }, [client, flushPendingSync, refresh]);
 
   const dismissError = useCallback(() => setSyncError(''), []);
 
@@ -262,6 +407,17 @@ export function useGroupData(client, currentMemberId, people) {
       }
 
       let resolvedPatch = { ...patch };
+
+      const hasPendingDataImage =
+        (typeof resolvedPatch.customPhoto === 'string' && resolvedPatch.customPhoto.startsWith('data:')) ||
+        (Array.isArray(resolvedPatch.books) &&
+          resolvedPatch.books.some((book) => typeof book?.image === 'string' && book.image.startsWith('data:')));
+
+      if (client && hasPendingDataImage && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        const message = 'Đang ngoại tuyến — tải ảnh hồ sơ cần kết nối mạng.';
+        setSyncError(message);
+        return { ok: false, error: message };
+      }
 
       try {
         if (client && typeof resolvedPatch.customPhoto === 'string' && resolvedPatch.customPhoto.startsWith('data:')) {
@@ -303,16 +459,47 @@ export function useGroupData(client, currentMemberId, people) {
           return { ok: true };
         }
 
-        await apiSaveProfile(client, memberId, serializeMemberProfile(updatedMember));
-        return { ok: true };
+        const serialized = serializeMemberProfile(updatedMember);
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          queueMutation(
+            {
+              type: 'saveProfile',
+              dedupeKey: `saveProfile:${memberId}`,
+              payload: { memberId, data: serialized },
+            },
+            { members: nextMembers },
+          );
+          return { ok: true, queued: true };
+        }
+
+        try {
+          await apiSaveProfile(client, memberId, serialized);
+          persistSnapshot({ members: nextMembers });
+          return { ok: true };
+        } catch (saveErr) {
+          if (isNetworkError(saveErr)) {
+            queueMutation(
+              {
+                type: 'saveProfile',
+                dedupeKey: `saveProfile:${memberId}`,
+                payload: { memberId, data: serialized },
+              },
+              { members: nextMembers },
+            );
+            return { ok: true, queued: true };
+          }
+          throw saveErr;
+        }
       } catch (err) {
         const message = err?.message || 'Không thể lưu hồ sơ lên máy chủ.';
         setSyncError(message);
-        refresh({ silent: true });
+        if (!isNetworkError(err)) {
+          refresh({ silent: true });
+        }
         return { ok: false, error: message };
       }
     },
-    [client, currentMemberId, refresh],
+    [client, currentMemberId, persistSnapshot, queueMutation, refresh],
   );
 
   const toggleVote = useCallback(
@@ -338,20 +525,33 @@ export function useGroupData(client, currentMemberId, people) {
         return;
       }
 
+      const payload = {
+        pollId,
+        memberId: currentMemberId,
+        kind: voteKey,
+        option: optionId,
+        selected,
+      };
+      const dedupeKey = `setVote:${pollId}:${currentMemberId}:${voteKey}:${optionId}`;
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        queueMutation({ type: 'setVote', dedupeKey, payload }, { polls: nextPolls });
+        return;
+      }
+
       try {
-        await apiSetVote(client, {
-          pollId,
-          memberId: currentMemberId,
-          kind: voteKey,
-          option: optionId,
-          selected,
-        });
+        await apiSetVote(client, payload);
+        persistSnapshot({ polls: nextPolls });
       } catch (err) {
-        setSyncError(err?.message || 'Không thể lưu bình chọn. Đang tải lại...');
-        refresh({ silent: true });
+        if (isNetworkError(err)) {
+          queueMutation({ type: 'setVote', dedupeKey, payload }, { polls: nextPolls });
+        } else {
+          setSyncError(err?.message || 'Không thể lưu bình chọn. Đang tải lại...');
+          refresh({ silent: true });
+        }
       }
     },
-    [client, currentMemberId, refresh],
+    [client, currentMemberId, persistSnapshot, queueMutation, refresh],
   );
 
   const createPoll = useCallback(
@@ -380,8 +580,21 @@ export function useGroupData(client, currentMemberId, people) {
         return;
       }
 
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        queueMutation(
+          {
+            type: 'createPoll',
+            dedupeKey: `createPoll:${poll.id}`,
+            payload: { poll, outing: newOuting, memberId: currentMemberId },
+          },
+          { polls: nextPolls, outings: nextOutings },
+        );
+        return;
+      }
+
       try {
         await apiCreatePoll(client, poll, newOuting, currentMemberId);
+        persistSnapshot({ polls: nextPolls, outings: nextOutings });
         const creator = stateRef.current.members.find((m) => m.id === currentMemberId);
         sendGroupPush(client, {
           title: 'FISH · New outing poll',
@@ -390,11 +603,22 @@ export function useGroupData(client, currentMemberId, people) {
           tag: `poll-${poll.id}`,
         });
       } catch (err) {
-        setSyncError(err?.message || 'Không thể tạo bình chọn mới. Đang tải lại...');
-        refresh({ silent: true });
+        if (isNetworkError(err)) {
+          queueMutation(
+            {
+              type: 'createPoll',
+              dedupeKey: `createPoll:${poll.id}`,
+              payload: { poll, outing: newOuting, memberId: currentMemberId },
+            },
+            { polls: nextPolls, outings: nextOutings },
+          );
+        } else {
+          setSyncError(err?.message || 'Không thể tạo bình chọn mới. Đang tải lại...');
+          refresh({ silent: true });
+        }
       }
     },
-    [client, currentMemberId, refresh],
+    [client, currentMemberId, persistSnapshot, queueMutation, refresh],
   );
 
   const updateTrip = useCallback(
@@ -412,9 +636,30 @@ export function useGroupData(client, currentMemberId, people) {
         return;
       }
 
+      const hasPendingDataImage =
+        Array.isArray(rawNext.photos) && rawNext.photos.some((p) => String(p?.url || '').startsWith('data:'));
+
+      if (client && hasPendingDataImage && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setOutings(stateRef.current.outings.map((t) => (t.id === tripId ? currentTrip : t)));
+        setSyncError('Đang ngoại tuyến — tải ảnh chuyến đi cần kết nối mạng.');
+        return;
+      }
+
+      if (client && !hasPendingDataImage && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        queueMutation(
+          {
+            type: 'saveOuting',
+            dedupeKey: `saveOuting:${tripId}`,
+            payload: { outing: rawNext, memberId: currentMemberId },
+          },
+          { outings: nextOutings },
+        );
+        return;
+      }
+
       try {
         let finalTrip = rawNext;
-        if (Array.isArray(rawNext.photos) && rawNext.photos.some((p) => String(p?.url || '').startsWith('data:'))) {
+        if (hasPendingDataImage) {
           const uploadedPhotos = await Promise.all(
             rawNext.photos.map(async (photo) => {
               if (typeof photo?.url === 'string' && photo.url.startsWith('data:')) {
@@ -436,6 +681,7 @@ export function useGroupData(client, currentMemberId, people) {
         const finalOutings = stateRef.current.outings.map((t) =>
           t.id === tripId ? finalTrip : t,
         );
+        persistSnapshot({ outings: finalOutings });
         const nextPhotoUrls = new Set(
           (finalTrip.photos ?? []).map((p) => p?.url).filter(Boolean),
         );
@@ -449,11 +695,22 @@ export function useGroupData(client, currentMemberId, people) {
           Promise.allSettled(unreferenced.map((url) => deleteImage(client, url)));
         }
       } catch (err) {
-        setSyncError(err?.message || 'Không thể lưu cập nhật chuyến đi. Đang tải lại...');
-        refresh({ silent: true });
+        if (isNetworkError(err) && !hasPendingDataImage) {
+          queueMutation(
+            {
+              type: 'saveOuting',
+              dedupeKey: `saveOuting:${tripId}`,
+              payload: { outing: rawNext, memberId: currentMemberId },
+            },
+            { outings: nextOutings },
+          );
+        } else {
+          setSyncError(err?.message || 'Không thể lưu cập nhật chuyến đi. Đang tải lại...');
+          refresh({ silent: true });
+        }
       }
     },
-    [client, currentMemberId, refresh],
+    [client, currentMemberId, persistSnapshot, queueMutation, refresh],
   );
 
   const addPastTrip = useCallback(
@@ -466,14 +723,38 @@ export function useGroupData(client, currentMemberId, people) {
         return;
       }
 
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        queueMutation(
+          {
+            type: 'saveOuting',
+            dedupeKey: `saveOuting:${newTrip.id}`,
+            payload: { outing: newTrip, memberId: currentMemberId },
+          },
+          { outings: nextOutings },
+        );
+        return;
+      }
+
       try {
         await apiSaveOuting(client, newTrip, currentMemberId);
+        persistSnapshot({ outings: nextOutings });
       } catch (err) {
-        setSyncError(err?.message || 'Không thể lưu kỷ niệm chuyến đi. Đang tải lại...');
-        refresh({ silent: true });
+        if (isNetworkError(err)) {
+          queueMutation(
+            {
+              type: 'saveOuting',
+              dedupeKey: `saveOuting:${newTrip.id}`,
+              payload: { outing: newTrip, memberId: currentMemberId },
+            },
+            { outings: nextOutings },
+          );
+        } else {
+          setSyncError(err?.message || 'Không thể lưu kỷ niệm chuyến đi. Đang tải lại...');
+          refresh({ silent: true });
+        }
       }
     },
-    [client, currentMemberId, refresh],
+    [client, currentMemberId, persistSnapshot, queueMutation, refresh],
   );
 
   const changeOutingStatus = useCallback(
@@ -505,9 +786,19 @@ export function useGroupData(client, currentMemberId, people) {
 
       if (!client) {
         saveLocal('fish-local-polls', nextPolls);
+      } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        queueMutation(
+          {
+            type: 'savePoll',
+            dedupeKey: `savePoll:${pollId}`,
+            payload: { poll: closedPoll, memberId: currentMemberId },
+          },
+          { polls: nextPolls },
+        );
       } else {
         try {
           await apiSavePoll(client, closedPoll, currentMemberId);
+          persistSnapshot({ polls: nextPolls });
           sendGroupPush(client, {
             title: 'FISH · Plan confirmed',
             body: `${poll.title} → ${winningOption?.label || 'Date locked'} · ${winningPlace}`,
@@ -515,8 +806,19 @@ export function useGroupData(client, currentMemberId, people) {
             tag: `confirm-${pollId}`,
           });
         } catch (err) {
-          setSyncError(err?.message || 'Không thể chốt kèo lên máy chủ.');
-          refresh({ silent: true });
+          if (isNetworkError(err)) {
+            queueMutation(
+              {
+                type: 'savePoll',
+                dedupeKey: `savePoll:${pollId}`,
+                payload: { poll: closedPoll, memberId: currentMemberId },
+              },
+              { polls: nextPolls },
+            );
+          } else {
+            setSyncError(err?.message || 'Không thể chốt kèo lên máy chủ.');
+            refresh({ silent: true });
+          }
         }
       }
 
@@ -530,7 +832,7 @@ export function useGroupData(client, currentMemberId, people) {
         }));
       }
     },
-    [client, currentMemberId, refresh, updateTrip],
+    [client, currentMemberId, persistSnapshot, queueMutation, refresh, updateTrip],
   );
 
   const toggleBusy = useCallback(
@@ -549,14 +851,26 @@ export function useGroupData(client, currentMemberId, people) {
         return;
       }
 
+      const dedupeKey = `setBusyDay:${currentMemberId}:${dayKey}`;
+      const payload = { memberId: currentMemberId, day: dayKey, busy };
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        queueMutation({ type: 'setBusyDay', dedupeKey, payload }, { busyDays: nextBusy });
+        return;
+      }
+
       try {
         await apiSetBusyDay(client, currentMemberId, dayKey, busy);
+        persistSnapshot({ busyDays: nextBusy });
       } catch (err) {
-        setSyncError(err?.message || 'Không thể cập nhật ngày bận. Đang tải lại...');
-        refresh({ silent: true });
+        if (isNetworkError(err)) {
+          queueMutation({ type: 'setBusyDay', dedupeKey, payload }, { busyDays: nextBusy });
+        } else {
+          setSyncError(err?.message || 'Không thể cập nhật ngày bận. Đang tải lại...');
+          refresh({ silent: true });
+        }
       }
     },
-    [client, currentMemberId, refresh],
+    [client, currentMemberId, persistSnapshot, queueMutation, refresh],
   );
 
   const addBusyDays = useCallback(
@@ -571,14 +885,25 @@ export function useGroupData(client, currentMemberId, people) {
         return;
       }
 
+      const payload = { memberId: currentMemberId, days: dayKeys };
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        queueMutation({ type: 'addBusyDays', payload }, { busyDays: nextBusy });
+        return;
+      }
+
       try {
         await apiAddBusyDays(client, currentMemberId, dayKeys);
+        persistSnapshot({ busyDays: nextBusy });
       } catch (err) {
-        setSyncError(err?.message || 'Không thể đồng bộ ngày bận từ Google Calendar.');
-        refresh({ silent: true });
+        if (isNetworkError(err)) {
+          queueMutation({ type: 'addBusyDays', payload }, { busyDays: nextBusy });
+        } else {
+          setSyncError(err?.message || 'Không thể đồng bộ ngày bận từ Google Calendar.');
+          refresh({ silent: true });
+        }
       }
     },
-    [client, currentMemberId, refresh],
+    [client, currentMemberId, persistSnapshot, queueMutation, refresh],
   );
 
   const saveRippleToVault = useCallback(
@@ -614,6 +939,11 @@ export function useGroupData(client, currentMemberId, people) {
       const id = `ripple-${crypto.randomUUID()}`;
       const createdAt = new Date().toISOString();
 
+      if (client && String(imageUrl).startsWith('data:') && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setSyncError('Đang ngoại tuyến — tải ảnh khoảnh khắc cần kết nối mạng.');
+        return null;
+      }
+
       let finalUrl = imageUrl;
       try {
         if (client && String(imageUrl).startsWith('data:')) {
@@ -642,6 +972,7 @@ export function useGroupData(client, currentMemberId, people) {
           saveLocal('fish-local-ripples', nextRipples);
         } else {
           await apiCreateRipple(client, newRipple);
+          persistSnapshot({ ripples: nextRipples });
           const sender = stateRef.current.members.find((m) => m.id === currentMemberId);
           const senderName = sender?.nickname || sender?.name || 'A fish';
           sendGroupPush(client, {
@@ -659,11 +990,13 @@ export function useGroupData(client, currentMemberId, people) {
         return newRipple;
       } catch (err) {
         setSyncError(err?.message || 'Không thể gửi khoảnh khắc lên mặt hồ.');
-        refresh({ silent: true });
+        if (!isNetworkError(err)) {
+          refresh({ silent: true });
+        }
         return null;
       }
     },
-    [client, currentMemberId, refresh, saveRippleToVault],
+    [client, currentMemberId, persistSnapshot, refresh, saveRippleToVault],
   );
 
   const deleteRipple = useCallback(
@@ -679,17 +1012,33 @@ export function useGroupData(client, currentMemberId, people) {
         return;
       }
 
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        queueMutation(
+          { type: 'deleteRipple', dedupeKey: `deleteRipple:${rippleId}`, payload: { rippleId } },
+          { ripples: nextRipples },
+        );
+        return;
+      }
+
       try {
         await apiDeleteRipple(client, rippleId);
+        persistSnapshot({ ripples: nextRipples });
         if (!isMediaUrlReferenced(target.imageUrl, stateRef.current.outings, nextRipples)) {
           await deleteImage(client, target.imageUrl);
         }
       } catch (err) {
-        setSyncError(err?.message || 'Không thể xóa ảnh này.');
-        refresh({ silent: true });
+        if (isNetworkError(err)) {
+          queueMutation(
+            { type: 'deleteRipple', dedupeKey: `deleteRipple:${rippleId}`, payload: { rippleId } },
+            { ripples: nextRipples },
+          );
+        } else {
+          setSyncError(err?.message || 'Không thể xóa ảnh này.');
+          refresh({ silent: true });
+        }
       }
     },
-    [client, currentMemberId, refresh],
+    [client, currentMemberId, persistSnapshot, queueMutation, refresh],
   );
 
   const toggleRippleReaction = useCallback(
@@ -717,19 +1066,26 @@ export function useGroupData(client, currentMemberId, people) {
         return;
       }
 
+      const payload = { rippleId, memberId: currentMemberId, emoji, selected };
+      const dedupeKey = `setRippleReaction:${rippleId}:${currentMemberId}:${emoji}`;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        queueMutation({ type: 'setRippleReaction', dedupeKey, payload }, { ripples: nextRipples });
+        return;
+      }
+
       try {
-        await apiSetRippleReaction(client, {
-          rippleId,
-          memberId: currentMemberId,
-          emoji,
-          selected,
-        });
+        await apiSetRippleReaction(client, payload);
+        persistSnapshot({ ripples: nextRipples });
       } catch (err) {
-        setSyncError(err?.message || 'Không thể cập nhật cảm xúc.');
-        refresh({ silent: true });
+        if (isNetworkError(err)) {
+          queueMutation({ type: 'setRippleReaction', dedupeKey, payload }, { ripples: nextRipples });
+        } else {
+          setSyncError(err?.message || 'Không thể cập nhật cảm xúc.');
+          refresh({ silent: true });
+        }
       }
     },
-    [client, currentMemberId, refresh],
+    [client, currentMemberId, persistSnapshot, queueMutation, refresh],
   );
 
   const addRippleNote = useCallback(
@@ -755,8 +1111,17 @@ export function useGroupData(client, currentMemberId, people) {
         return;
       }
 
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        queueMutation(
+          { type: 'addRippleNote', dedupeKey: `addRippleNote:${note.id}`, payload: { note } },
+          { ripples: nextRipples },
+        );
+        return;
+      }
+
       try {
         await apiAddRippleNote(client, note);
+        persistSnapshot({ ripples: nextRipples });
         const targetRipple = stateRef.current.ripples.find((r) => r.id === rippleId);
         if (targetRipple && targetRipple.memberId !== currentMemberId) {
           const author = stateRef.current.members.find((m) => m.id === currentMemberId);
@@ -769,11 +1134,18 @@ export function useGroupData(client, currentMemberId, people) {
           });
         }
       } catch (err) {
-        setSyncError(err?.message || 'Không thể gửi ghi chú.');
-        refresh({ silent: true });
+        if (isNetworkError(err)) {
+          queueMutation(
+            { type: 'addRippleNote', dedupeKey: `addRippleNote:${note.id}`, payload: { note } },
+            { ripples: nextRipples },
+          );
+        } else {
+          setSyncError(err?.message || 'Không thể gửi ghi chú.');
+          refresh({ silent: true });
+        }
       }
     },
-    [client, currentMemberId, refresh],
+    [client, currentMemberId, persistSnapshot, queueMutation, refresh],
   );
 
   const deleteRippleNote = useCallback(
@@ -794,14 +1166,30 @@ export function useGroupData(client, currentMemberId, people) {
         return;
       }
 
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        queueMutation(
+          { type: 'deleteRippleNote', dedupeKey: `deleteRippleNote:${noteId}`, payload: { noteId } },
+          { ripples: nextRipples },
+        );
+        return;
+      }
+
       try {
         await apiDeleteRippleNote(client, noteId);
+        persistSnapshot({ ripples: nextRipples });
       } catch (err) {
-        setSyncError(err?.message || 'Không thể xóa ghi chú.');
-        refresh({ silent: true });
+        if (isNetworkError(err)) {
+          queueMutation(
+            { type: 'deleteRippleNote', dedupeKey: `deleteRippleNote:${noteId}`, payload: { noteId } },
+            { ripples: nextRipples },
+          );
+        } else {
+          setSyncError(err?.message || 'Không thể xóa ghi chú.');
+          refresh({ silent: true });
+        }
       }
     },
-    [client, currentMemberId, refresh],
+    [client, currentMemberId, persistSnapshot, queueMutation, refresh],
   );
 
   return {
@@ -812,6 +1200,10 @@ export function useGroupData(client, currentMemberId, people) {
     ripples,
     loading,
     syncError,
+    isOnline,
+    pendingSyncCount,
+    isFlushingQueue,
+    flushPendingSync,
     dismissError,
     updateMemberProfile,
     toggleVote,

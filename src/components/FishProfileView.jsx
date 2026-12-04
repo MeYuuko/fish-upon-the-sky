@@ -14,12 +14,9 @@ import FrostedFolderLookbook, { FolderSheetArt } from './FrostedFolderLookbook.j
 import { normalizeExternalUrl } from '../data/fishProfiles.js';
 
 const EASE = [0.16, 1, 0.3, 1];
-const TURN_SPRING = { stiffness: 160, damping: 20, mass: 0.7 };
-const OPEN_SPRING = { stiffness: 90, damping: 17, mass: 0.9 };
 const DEPTH_SPRING = { stiffness: 50, damping: 18, mass: 0.9 };
 const SPOT_SPRING = { stiffness: 380, damping: 36, mass: 0.6 };
 const TRAIL_SPRING = { stiffness: 420, damping: 34, mass: 0.5 };
-const REST = { rotateY: -24, rotateX: 6 };
 
 const MOTION_CFG = {
   delays: { nav: 0, first: 0.08, last: 0.2, portrait: 0.32, book: 0.48, pad: 0.56, intro: 0.64, socials: 0.9 },
@@ -134,86 +131,6 @@ function AuthorInkFilters({ duotoneId, outlineId }) {
     </svg>
   );
 }
-
-function AuthorCoverDays(props) {
-  const days = Array.from({ length: 20 }, (_, index) => ({
-    x: 20 + (index % 5) * 15,
-    y: 84 + Math.floor(index / 5) * 11,
-    marked: index === 12,
-  }));
-  return (
-    <svg viewBox="0 0 100 139" preserveAspectRatio="xMidYMid slice" aria-hidden="true" {...props}>
-      <rect width="100" height="139" fill="#D4EAFF" />
-      {days.map((day) => (
-        <circle
-          key={`${day.x}-${day.y}`}
-          cx={day.x}
-          cy={day.y}
-          r={day.marked ? 5 : 3.4}
-          fill={day.marked ? '#0192C6' : '#8EC2F0'}
-        />
-      ))}
-    </svg>
-  );
-}
-
-function AuthorCoverLamp(props) {
-  return (
-    <svg viewBox="0 0 100 139" preserveAspectRatio="xMidYMid slice" aria-hidden="true" {...props}>
-      <rect width="100" height="139" fill="#0B1842" />
-      <circle cx="70" cy="86" r="30" fill="#183276" />
-      <circle cx="70" cy="86" r="14" fill="#F1FF62" fillOpacity="0.9" />
-      <rect x="12" y="112" width="56" height="10" rx="1.5" fill="#0192C6" />
-      <rect x="18" y="102" width="46" height="10" rx="1.5" fill="#D4EAFF" />
-      <rect x="14" y="92" width="40" height="10" rx="1.5" fill="#F1FF62" />
-      <rect x="0" y="122" width="100" height="17" fill="#004499" />
-    </svg>
-  );
-}
-
-function AuthorCoverPath(props) {
-  return (
-    <svg viewBox="0 0 100 139" preserveAspectRatio="xMidYMid slice" aria-hidden="true" {...props}>
-      <rect width="100" height="139" fill="#004499" />
-      <circle cx="84" cy="30" r="7" fill="#F1FF62" />
-      <path
-        d="M92 139c-10-14-34-14-30-28s24-12 14-26-46-6-50-18"
-        fill="none"
-        stroke="#0192C6"
-        strokeWidth="8"
-        strokeLinecap="round"
-      />
-      <g fill="#D4EAFF">
-        <circle cx="79" cy="128" r="1.6" />
-        <circle cx="65" cy="116" r="1.6" />
-        <circle cx="73" cy="100" r="1.6" />
-        <circle cx="60" cy="88" r="1.6" />
-        <circle cx="42" cy="82" r="1.6" />
-      </g>
-    </svg>
-  );
-}
-
-function AuthorCoverSunrise(props) {
-  return (
-    <svg viewBox="0 0 100 139" preserveAspectRatio="xMidYMid slice" aria-hidden="true" {...props}>
-      <rect width="100" height="139" fill="#112358" />
-      <circle cx="50" cy="96" r="38" fill="#004499" />
-      <path d="M20 96a30 30 0 0 1 60 0Z" fill="#F1FF62" />
-      <rect y="96" width="100" height="43" fill="#0192C6" />
-      <rect x="14" y="104" width="72" height="2.4" rx="1.2" fill="#D4EAFF" />
-      <rect x="24" y="112" width="52" height="2.4" rx="1.2" fill="#D4EAFF" />
-      <rect x="34" y="120" width="32" height="2.4" rx="1.2" fill="#D4EAFF" />
-    </svg>
-  );
-}
-
-const COVER_ART = {
-  sunrise: AuthorCoverSunrise,
-  lamp: AuthorCoverLamp,
-  path: AuthorCoverPath,
-  days: AuthorCoverDays,
-};
 
 /* ----------------------------- Controls & Typography ----------------------------- */
 

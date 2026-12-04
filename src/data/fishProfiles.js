@@ -1,19 +1,19 @@
-import baoPhoto from '../assets/photos/bao.jpg';
-import { DEFAULT_MEMBER_AVATARS } from '../components/FishAvatar.jsx';
-import hangPhoto from '../assets/photos/hang.jpg';
-import diemPhoto from '../assets/photos/diem.jpg';
-import quynhPhoto from '../assets/photos/quynh.jpg';
-import quocAnhPhoto from '../assets/photos/quoc-anh.jpg';
-import thuPhoto from '../assets/photos/thu.jpg';
-import thienPhoto from '../assets/photos/thien.jpg';
+import baoPhoto from '../assets/photos/bao.webp';
+import { DEFAULT_MEMBER_AVATARS } from './avatarPresets.js';
+import hangPhoto from '../assets/photos/hang.webp';
+import diemPhoto from '../assets/photos/diem.webp';
+import quynhPhoto from '../assets/photos/quynh.webp';
+import quocAnhPhoto from '../assets/photos/quoc-anh.webp';
+import thuPhoto from '../assets/photos/thu.webp';
+import thienPhoto from '../assets/photos/thien.webp';
 
-import baoCutout from '../assets/cutouts-opt/bao.png';
-import hangCutout from '../assets/cutouts-opt/hang.png';
-import diemCutout from '../assets/cutouts-opt/diem.png';
-import quynhCutout from '../assets/cutouts-opt/quynh.png';
-import quocAnhCutout from '../assets/cutouts-opt/quoc-anh.png';
-import thuCutout from '../assets/cutouts-opt/thu.png';
-import thienCutout from '../assets/cutouts-opt/thien.png';
+import baoCutout from '../assets/cutouts-opt/bao.webp';
+import hangCutout from '../assets/cutouts-opt/hang.webp';
+import diemCutout from '../assets/cutouts-opt/diem.webp';
+import quynhCutout from '../assets/cutouts-opt/quynh.webp';
+import quocAnhCutout from '../assets/cutouts-opt/quoc-anh.webp';
+import thuCutout from '../assets/cutouts-opt/thu.webp';
+import thienCutout from '../assets/cutouts-opt/thien.webp';
 
 export const DEFAULT_FISH_PHOTOS = {
   bao: baoPhoto,

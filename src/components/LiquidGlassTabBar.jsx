@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import BrandIcon from './BrandIcon.jsx';
 
@@ -53,14 +53,14 @@ export default function LiquidGlassTabBar({
     rim.style.opacity = '1';
   };
 
-  const measureTarget = (idx) => {
+  const measureTarget = useCallback((idx) => {
     const btn = itemRefs.current[idx];
     if (!btn || btn.offsetWidth === 0) return null;
     return {
       left: btn.offsetLeft - overhang,
       width: btn.offsetWidth + overhang * 2,
     };
-  };
+  }, [overhang]);
 
   useLayoutEffect(() => {
     cancelAnimationFrame(rafRef.current);
@@ -96,7 +96,7 @@ export default function LiquidGlassTabBar({
 
     rafRef.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafRef.current);
-  }, [activeIndex, isActiveFeatured, items.length, reduceMotion]);
+  }, [activeIndex, isActiveFeatured, items.length, measureTarget, reduceMotion]);
 
   useEffect(() => {
     const bar = barRef.current;
@@ -113,7 +113,7 @@ export default function LiquidGlassTabBar({
     });
     ro.observe(bar);
     return () => ro.disconnect();
-  }, [activeIndex, isActiveFeatured, overhang]);
+  }, [activeIndex, isActiveFeatured, measureTarget]);
 
   return (
     <motion.div

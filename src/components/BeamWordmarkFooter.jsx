@@ -7,9 +7,9 @@ import BrandIcon from './BrandIcon.jsx';
  * Fish Upon The Sky's MP174 design tokens with Framer Motion entrance.
  */
 
-export const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
-export const hexToRgb = (hex, fallback = '1, 146, 198') => {
+const hexToRgb = (hex, fallback = '1, 146, 198') => {
   const m = /^#?([\da-f]{3}|[\da-f]{6})$/i.exec((hex || '').trim());
   if (!m) return fallback;
   const h = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1];
@@ -17,27 +17,27 @@ export const hexToRgb = (hex, fallback = '1, 146, 198') => {
   return ((n >> 16) & 255) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255);
 };
 
-export const fitSize = (measuredAt100, target, cap) => {
+const fitSize = (measuredAt100, target, cap) => {
   if (!(measuredAt100 > 0) || !(target > 0)) return 0;
   const size = (100 * target) / measuredAt100;
   return cap > 0 ? Math.min(size, cap) : size;
 };
 
-export const beamTarget = (u, lo = 30, hi = 82) =>
+const beamTarget = (u, lo = 30, hi = 82) =>
   lo + (hi - lo) * clamp(Number.isFinite(u) ? u : 0.5, 0, 1);
 
-export const drift = (t, centre = 58, amp = 9) =>
+const drift = (t, centre = 58, amp = 9) =>
   centre + amp * (0.7 * Math.sin(t * 0.21) + 0.3 * Math.sin(t * 0.077 + 1.3));
 
-export const approach = (from, to, k, dt) =>
+const approach = (from, to, k, dt) =>
   to + (from - to) * Math.pow(1 - clamp(k, 0, 1), clamp(dt, 0, 0.1) * 60);
 
-export const baselineAt = (ascent, descent) => {
+const baselineAt = (ascent, descent) => {
   if (!(ascent > 0) || !(descent >= 0)) return 0.8;
   return clamp(((100 - ascent - descent) / 2 + ascent) / 100, 0.5, 1.2);
 };
 
-export const wordHeight = (fontSize, baseline, cut) =>
+const wordHeight = (fontSize, baseline, cut) =>
   Math.max(0, fontSize * (baseline + clamp(Number.isFinite(cut) ? cut : 0, -0.4, 0.4)));
 
 const QUICK_ICONS = {
@@ -147,7 +147,7 @@ export default function BeamWordmarkFooter({
   const innerRef = React.useRef(null);
   const [size, setSize] = React.useState(0);
   const [base, setBase] = React.useState(0.8);
-  const [seen, setSeen] = React.useState(false);
+  const [, setSeen] = React.useState(false);
 
   const ptr = React.useRef({ u: 0.5, x: 0, y: 0, inside: false });
 

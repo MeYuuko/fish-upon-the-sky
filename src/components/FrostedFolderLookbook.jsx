@@ -456,12 +456,13 @@ export function FrostedFolderLookbook({
       if (m.current.S.prints.length !== n) m.current.S = restState(n, m.current.open);
       setL(lay);
     });
+    const state = m.current;
     ro.observe(el);
     return () => {
       ro.disconnect();
       mq.removeEventListener('change', onMq);
-      cancelAnimationFrame(m.current.raf);
-      m.current.raf = 0;
+      cancelAnimationFrame(state.raf);
+      state.raf = 0;
     };
   }, [n, kick]);
 

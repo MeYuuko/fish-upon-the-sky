@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import DuotoneTeamRoster from './DuotoneTeamRoster.jsx';
-import groupPhoto from '../assets/photos/group.jpg';
+import groupPhoto from '../assets/photos/group.webp';
 
 const FishProfileView = lazy(() => import('./FishProfileView.jsx'));
 

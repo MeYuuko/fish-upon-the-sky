@@ -64,7 +64,7 @@ const DRAWER_TABS = [
   { id: 'notes', label: 'Highlights' },
 ];
 
-export function parseSheetEmbed(rawUrl, mode = 'preview') {
+function parseSheetEmbed(rawUrl, mode = 'preview') {
   const trimmed = (rawUrl || '').trim();
   if (!trimmed) return null;
 

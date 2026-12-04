@@ -1261,13 +1261,13 @@ function TaskStack() {
   const { AUTOPLAY, CERTIFICATE, TASKS, ENTRANCE, FLOAT, REDUCE } = useHeroConfig();
   const COUNT = TASKS.length;
 
-  const stackPose = (place, tilt, unit) => ({
+  const stackPose = useCallback((place, tilt, unit) => ({
     x: -0.75 * unit * place,
     y: 0.6 * unit * place,
     rotate: tilt + 4 * place,
     scale: 1 - 0.035 * place,
     zIndex: COUNT - place,
-  });
+  }), [COUNT]);
 
   const [hovered, setHovered] = useState(false);
   const [flip, setFlip] = useState(null);
@@ -1292,7 +1292,7 @@ function TaskStack() {
     if (lifted) return { ...stackPose(0, CERTIFICATE.tilt.hover, unit), y: -0.5 * unit };
     if (reached) return { ...stackPose(0, 0, unit), rotate: [null, 0, 0, CERTIFICATE.tilt.verified] };
     return stackPose(0, CERTIFICATE.tilt.rest, unit);
-  }, [lifted, reached, unit, CERTIFICATE.tilt]);
+  }, [lifted, reached, stackPose, unit, CERTIFICATE.tilt]);
 
   useEffect(() => {
     const wrap = wrapRef.current;

@@ -9,7 +9,7 @@ import * as React from 'react';
  * that blurs whatever sits behind it.
  */
 
-export const ART_PRESETS = {
+const ART_PRESETS = {
   cobalt: {
     style: 'streak',
     colors: ['#F4F5FA', '#D4EAFF', '#0192C6', '#004499', '#112358', '#0192C6', '#D4EAFF'],
@@ -57,14 +57,14 @@ export const ART_PRESETS = {
   },
 };
 
-export function hexToRgb(hex) {
+function hexToRgb(hex) {
   let h = hex.trim().replace(/^#/, '');
   if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
   const n = /^[0-9a-f]{6}$/i.test(h) ? parseInt(h, 16) : 0x808080;
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-export function rng(seed) {
+function rng(seed) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -75,7 +75,7 @@ export function rng(seed) {
   };
 }
 
-export function hashString(s) {
+function hashString(s) {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return h >>> 0;
@@ -132,7 +132,7 @@ function makeFbm(seed) {
   };
 }
 
-export function createArtJob(width, height, recipe, seed) {
+function createArtJob(width, height, recipe, seed) {
   const w = Math.max(1, Math.round(width));
   const h = Math.max(1, Math.round(height));
   const colors = recipe.colors.length >= 2 ? recipe.colors : ['#112358', '#D4EAFF'];
@@ -257,7 +257,7 @@ export function createArtJob(width, height, recipe, seed) {
   return { width: w, height: h, pixels, step };
 }
 
-export function fanSlot(index, count) {
+function fanSlot(index, count) {
   return count <= 1 ? 0 : (index / (count - 1)) * 2 - 1;
 }
 
