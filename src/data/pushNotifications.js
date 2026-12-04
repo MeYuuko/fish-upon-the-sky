@@ -1,3 +1,5 @@
+import { playNotificationSound } from './notificationSound.js';
+
 const VAPID_PUBLIC_KEY = (import.meta.env.VITE_VAPID_PUBLIC_KEY || '').trim();
 
 export const hasVapidPublicKey = Boolean(VAPID_PUBLIC_KEY);
@@ -172,6 +174,11 @@ export function sendGroupPush(client, payload) {
         body: payload.body || '',
         url: payload.url || '/',
         tag: payload.tag || 'fish-update',
+        kind: payload.kind || 'default',
+        renotify: payload.renotify !== false,
+        ...(typeof payload.image === 'string' && payload.image.startsWith('https://')
+          ? { image: payload.image }
+          : {}),
         targetMemberIds: Array.isArray(payload.targetMemberIds) ? payload.targetMemberIds : undefined,
       },
     })
@@ -181,4 +188,26 @@ export function sendGroupPush(client, payload) {
     .catch((err) => {
       console.warn('[FISH push]', err?.message || err);
     });
+}
+
+export async function sendTestLocalNotification(kind = 'ripple') {
+  playNotificationSound(kind);
+  if (!isPushSupported() || Notification.permission !== 'granted') return false;
+  try {
+    const registration = await getSwRegistration();
+    if (!registration?.showNotification) return false;
+    await registration.showNotification('FISH · Notifications ready', {
+      body: 'Ripples, votes & outing updates will now chime on this device.',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/badge-monochrome.png',
+      tag: 'fish-welcome-push',
+      renotify: true,
+      silent: false,
+      vibrate: [80, 40, 120],
+      data: { url: '/?tab=ripples', kind },
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }

@@ -1,23 +1,24 @@
 import { useState } from 'react';
 import { people } from '../data/members.js';
+import { canUseNativeShare, shareOrCopyText } from '../data/pwaExperience.js';
 import { Icon } from './AppPrimitives.jsx';
 
 export default function VoteCard({ poll, members = people, currentMemberId, onToggleVote, onFinalizePoll }) {
-  const [copiedNudge, setCopiedNudge] = useState(false);
+  const [nudgeFeedback, setNudgeFeedback] = useState('');
   const isClosed = poll.status === 'Closed';
   const memberVotes = poll.votes?.[currentMemberId] ?? [];
   const responded = Object.values(poll.votes ?? {}).filter((votes) => votes.length > 0).length;
   const waitingMembers = members.filter((m) => (poll.votes?.[m.id]?.length ?? 0) === 0);
+  const nativeShareAvailable = canUseNativeShare();
 
   const handleCopyNudge = async () => {
     const names = waitingMembers.map((m) => m.nickname || m.name).join(', ');
     const text = `Nhắc nhẹ ${names} vào vote kèo "${poll.title}" trên Fish Upon The Sky trước ${poll.deadline} nhé!`;
-    try {
-      await navigator.clipboard?.writeText(text);
-      setCopiedNudge(true);
-      window.setTimeout(() => setCopiedNudge(false), 2000);
-    } catch {
-      // Ignore clipboard permission errors
+    const url = typeof window !== 'undefined' ? `${window.location.origin}/?tab=outings` : '';
+    const outcome = await shareOrCopyText({ title: `FISH · ${poll.title}`, text, url });
+    if (outcome === 'shared' || outcome === 'copied') {
+      setNudgeFeedback(outcome === 'shared' ? 'Shared ✓' : 'Copied ✓');
+      window.setTimeout(() => setNudgeFeedback(''), 2000);
     }
   };
 
@@ -65,7 +66,7 @@ export default function VoteCard({ poll, members = people, currentMemberId, onTo
           <div className="vote-waiting-group">
             <span>Waiting on: {waitingMembers.map((m) => m.nickname || m.name).join(', ')}</span>
             <button type="button" className="quiet-button" onClick={handleCopyNudge}>
-              {copiedNudge ? 'Copied ✓' : 'Copy nudge'}
+              {nudgeFeedback || (nativeShareAvailable ? 'Share nudge' : 'Copy nudge')}
             </button>
           </div>
         ) : (

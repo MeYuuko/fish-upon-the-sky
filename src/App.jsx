@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import ClerkAuthRoot, { SessionExitButton } from './auth/ClerkAuthRoot.jsx';
 import { AuthLayout } from './auth/AuthEntry.jsx';
@@ -17,14 +17,19 @@ import { getGoogleSupabase } from './data/supabaseClient.js';
 import { people } from './data/members.js';
 import {
   getPushStatus,
+  sendTestLocalNotification,
   subscribeDevicePush,
   unsubscribeDevicePush,
 } from './data/pushNotifications.js';
+import { playNotificationSound } from './data/notificationSound.js';
 import { useGroupData } from './data/useGroupData.js';
+import { usePwaExperience } from './hooks/usePwaExperience.js';
 import WelcomeReveal from './components/GlassLogoReveal.jsx';
 import HomeView from './components/HomeView.jsx';
 import BeamWordmarkFooter from './components/BeamWordmarkFooter.jsx';
 import LiquidGlassTabBar from './components/LiquidGlassTabBar.jsx';
+import PullToRefresh from './components/PullToRefresh.jsx';
+import PwaBanners from './components/PwaBanners.jsx';
 import { AvatarPickerModal } from './components/FishAvatar.jsx';
 import { Avatar, Icon } from './components/AppPrimitives.jsx';
 import logoLight from '../Logo/Logo.svg';
@@ -118,12 +123,27 @@ export function PlannerApp({
     };
   }, [currentMemberId]);
 
-  const showPushNotice = (msg) => {
+  const showPushNotice = useCallback((msg) => {
     setPushToast(msg);
     window.setTimeout(() => {
       setPushToast((cur) => (cur === msg ? '' : cur));
     }, 4200);
-  };
+  }, []);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return undefined;
+    const handleSwMessage = (event) => {
+      if (event.data?.type !== 'FISH_PUSH_RECEIVED') return;
+      const incoming = event.data.payload || {};
+      playNotificationSound(incoming.kind || 'default');
+      if (incoming.title) {
+        const text = incoming.body ? `${incoming.title} — ${incoming.body}` : incoming.title;
+        showPushNotice(text);
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+  }, [showPushNotice]);
 
   const handleTogglePush = async () => {
     if (pushBusy) return;
@@ -138,6 +158,7 @@ export function PlannerApp({
         if (res.ok) {
           setPushSubscribed(true);
           showPushNotice('Notifications enabled for FISH.');
+          sendTestLocalNotification('ripple');
         } else {
           showPushNotice(res.message || 'Could not enable notifications.');
         }
@@ -165,6 +186,7 @@ export function PlannerApp({
     isOnline,
     pendingSyncCount,
     isFlushingQueue,
+    refresh,
     flushPendingSync,
     dismissError,
     updateMemberProfile,
@@ -183,6 +205,23 @@ export function PlannerApp({
     deleteRippleNote,
     saveRippleToVault,
   } = useGroupData(client, currentMemberId, people);
+
+  const unvotedPollsCount = polls.filter(
+    (poll) => poll.status === 'Voting' && (poll.votes?.[currentMemberId]?.length ?? 0) === 0,
+  ).length;
+  const {
+    updateReady,
+    applyUpdate,
+    canInstall,
+    showIosInstallHint,
+    promptInstall,
+    dismissInstall,
+  } = usePwaExperience({ badgeCount: unvotedPollsCount });
+
+  const handlePullRefresh = useCallback(async () => {
+    await flushPendingSync();
+    await refresh({ silent: true });
+  }, [flushPendingSync, refresh]);
 
   const lastNonRippleTabRef = useRef('home');
   const [isSplashStandalone, setIsSplashStandalone] = useState(false);
@@ -332,11 +371,20 @@ export function PlannerApp({
     )}
 
     {passwordResetNotice && <p className="planner-reset-notice">{passwordResetNotice}</p>}
+    <PullToRefresh enabled={!isRipplesStandalone && !isSplashStandalone} onRefresh={handlePullRefresh} />
     {pushToast && (
       <p className="push-toast" role="status">
         {pushToast}
       </p>
     )}
+    <PwaBanners
+      updateReady={updateReady}
+      onApplyUpdate={applyUpdate}
+      canInstall={canInstall}
+      showIosInstallHint={showIosInstallHint}
+      onInstall={promptInstall}
+      onDismissInstall={dismissInstall}
+    />
     {loading && <p className="planner-reset-notice" role="status">Syncing group data…</p>}
     {(!isOnline || pendingSyncCount > 0 || isFlushingQueue) && (
       <div className="offline-sync-banner" role="status" aria-live="polite">

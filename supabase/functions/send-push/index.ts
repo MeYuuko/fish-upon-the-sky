@@ -45,6 +45,10 @@ Deno.serve(async (req) => {
     const messageBody = String(body.body || '').slice(0, 180);
     const url = String(body.url || '/');
     const tag = String(body.tag || 'fish-update');
+    const kind = typeof body.kind === 'string' ? body.kind.slice(0, 24) : 'default';
+    const rawImage = typeof body.image === 'string' ? body.image.trim() : '';
+    const image = rawImage.startsWith('https://') ? rawImage.slice(0, 500) : '';
+    const renotify = body.renotify !== false;
     const targetMemberIds: string[] | null = Array.isArray(body.targetMemberIds)
       ? body.targetMemberIds.map(String).filter((id) => id !== senderId)
       : null;
@@ -71,7 +75,15 @@ Deno.serve(async (req) => {
 
     webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
 
-    const payload = JSON.stringify({ title, body: messageBody, url, tag });
+    const payload = JSON.stringify({
+      title,
+      body: messageBody,
+      url,
+      tag,
+      kind,
+      renotify,
+      ...(image ? { image } : {}),
+    });
     const staleEndpoints: string[] = [];
     let sent = 0;
 

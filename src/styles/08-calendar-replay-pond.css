@@ -919,3 +919,93 @@ textarea {
   border-color: var(--palette-citrus);
   color: var(--palette-white);
 }
+
+/* =========================================================
+   PWA Update / Install Banners & Pull-to-Refresh
+   ========================================================= */
+.pwa-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: 6px clamp(16px, 4vw, 48px);
+  background: var(--surface-panel);
+  border-bottom: 1px solid var(--color-line);
+  backdrop-filter: blur(16px);
+  color: var(--color-ink-soft);
+  font-size: var(--type-sm);
+}
+.pwa-banner--update {
+  border-bottom-color: rgba(241, 255, 98, 0.32);
+}
+.pwa-banner-copy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+.pwa-banner-copy strong {
+  color: var(--color-text);
+}
+.pwa-banner-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--palette-sea);
+}
+.pwa-banner-dot.is-update {
+  background: var(--palette-citrus);
+  box-shadow: 0 0 0 3px rgba(241, 255, 98, 0.22);
+}
+.pwa-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pwa-banner-btn {
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--color-text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pwa-banner-install-btn {
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: var(--type-sm);
+}
+
+.ptr-indicator {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  left: 50%;
+  z-index: 80;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--surface-panel);
+  backdrop-filter: blur(16px);
+  color: var(--color-text);
+  font-size: var(--type-sm);
+  font-weight: 700;
+  pointer-events: none;
+  box-shadow: 0 12px 28px rgba(17, 35, 88, 0.22);
+}
+.ptr-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--palette-sea);
+}
+.ptr-indicator.is-ready .ptr-dot,
+.ptr-indicator.is-refreshing .ptr-dot {
+  background: var(--palette-citrus);
+}
+.ptr-indicator.is-refreshing .ptr-dot {
+  animation: offline-pulse 1s ease-in-out infinite;
+}

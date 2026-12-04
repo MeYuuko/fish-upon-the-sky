@@ -542,6 +542,18 @@ export function useGroupData(client, currentMemberId, people) {
       try {
         await apiSetVote(client, payload);
         persistSnapshot({ polls: nextPolls });
+        if (selected && voteKey === 'votes') {
+          const voter = stateRef.current.members.find((m) => m.id === currentMemberId);
+          const voterName = voter?.nickname || voter?.name || 'A fish';
+          sendGroupPush(client, {
+            title: 'FISH · New vote',
+            body: `${voterName} voted on "${currentPoll.title}"`,
+            url: '/?tab=outings',
+            tag: `vote-${pollId}`,
+            kind: 'vote',
+            renotify: true,
+          });
+        }
       } catch (err) {
         if (isNetworkError(err)) {
           queueMutation({ type: 'setVote', dedupeKey, payload }, { polls: nextPolls });
@@ -601,6 +613,8 @@ export function useGroupData(client, currentMemberId, people) {
           body: `${creator?.nickname || creator?.name || 'A fish'} started "${poll.title}"`,
           url: '/?tab=outings',
           tag: `poll-${poll.id}`,
+          kind: 'vote',
+          renotify: true,
         });
       } catch (err) {
         if (isNetworkError(err)) {
@@ -804,6 +818,8 @@ export function useGroupData(client, currentMemberId, people) {
             body: `${poll.title} → ${winningOption?.label || 'Date locked'} · ${winningPlace}`,
             url: '/?tab=outings',
             tag: `confirm-${pollId}`,
+            kind: 'confirm',
+            renotify: true,
           });
         } catch (err) {
           if (isNetworkError(err)) {
@@ -980,6 +996,9 @@ export function useGroupData(client, currentMemberId, people) {
             body: newRipple.caption || newRipple.place || 'Open Ripples to see the frame.',
             url: '/?tab=ripples',
             tag: `ripple-${newRipple.id}`,
+            kind: 'ripple',
+            image: newRipple.imageUrl,
+            renotify: true,
           });
         }
 
@@ -1076,6 +1095,20 @@ export function useGroupData(client, currentMemberId, people) {
       try {
         await apiSetRippleReaction(client, payload);
         persistSnapshot({ ripples: nextRipples });
+        if (selected && target.memberId !== currentMemberId) {
+          const reactor = stateRef.current.members.find((m) => m.id === currentMemberId);
+          const reactorName = reactor?.nickname || reactor?.name || 'A fish';
+          sendGroupPush(client, {
+            title: `FISH · ${reactorName} reacted ${emoji}`,
+            body: target.caption || target.place || 'Reacted to your ripple',
+            url: '/?tab=ripples',
+            tag: `react-${rippleId}`,
+            kind: 'ripple',
+            image: target.imageUrl,
+            renotify: true,
+            targetMemberIds: [target.memberId],
+          });
+        }
       } catch (err) {
         if (isNetworkError(err)) {
           queueMutation({ type: 'setRippleReaction', dedupeKey, payload }, { ripples: nextRipples });
@@ -1130,6 +1163,9 @@ export function useGroupData(client, currentMemberId, people) {
             body: trimmed,
             url: '/?tab=ripples',
             tag: `note-${rippleId}`,
+            kind: 'note',
+            image: targetRipple.imageUrl,
+            renotify: true,
             targetMemberIds: [targetRipple.memberId],
           });
         }
@@ -1203,6 +1239,7 @@ export function useGroupData(client, currentMemberId, people) {
     isOnline,
     pendingSyncCount,
     isFlushingQueue,
+    refresh,
     flushPendingSync,
     dismissError,
     updateMemberProfile,
