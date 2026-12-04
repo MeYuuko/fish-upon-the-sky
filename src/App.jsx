@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import ClerkAuthRoot, { SessionExitButton } from './auth/ClerkAuthRoot.jsx';
-import { AuthLayout } from './auth/AuthEntry.jsx';
+import { SessionExitButton } from './auth/SessionExitButton.jsx';
+import AuthEntry, { AuthLayout } from './auth/AuthEntry.jsx';
 import {
   clerkPublishableKey,
   hasSupabaseConfiguration,
@@ -35,6 +35,7 @@ import { Avatar, Icon } from './components/AppPrimitives.jsx';
 import logoLight from '../Logo/Logo.svg';
 import logoDark from '../Logo/Logo white verse.svg';
 
+const ClerkAuthRoot = lazy(() => import('./auth/ClerkAuthRoot.jsx'));
 const CalendarView = lazy(() => import('./components/CalendarView.jsx'));
 const OutingsView = lazy(() => import('./components/OutingsView.jsx'));
 const NewPollModal = lazy(() => import('./components/NewPollModal.jsx'));
@@ -836,30 +837,53 @@ export default function App() {
     );
   }
 
+  if (!clerkPublishableKey) {
+    return (
+      <AuthEntry
+        authConfigured={false}
+        googleAvailable={hasSupabaseConfiguration}
+        onGoogleSignIn={handleGoogleSignIn}
+        onDevLogin={DEV_LOGIN_ENABLED ? handleDevLogin : undefined}
+        people={people}
+      />
+    );
+  }
+
   return (
-    <ClerkAuthRoot
-      publishableKey={clerkPublishableKey}
-      googleAvailable={hasSupabaseConfiguration}
-      onGoogleSignIn={handleGoogleSignIn}
-      onDevLogin={DEV_LOGIN_ENABLED ? handleDevLogin : undefined}
-      people={people}
-      renderPlanner={(identity) => (
-        <MemberGate
-          {...identity}
-          renderReady={(memberId) => (
-            <PlannerApp
-              client={identity.client}
-              currentMemberId={memberId}
-              currentUserEmail={identity.currentUserEmail}
-              googleAccessToken={googleAccessToken}
-              onUpdateGoogleToken={updateGoogleToken}
-              onClearGoogleToken={clearGoogleToken}
-              onSignOut={identity.onSignOut}
-              passwordResetNotice={identity.passwordResetNotice}
-            />
-          )}
-        />
-      )}
-    />
+    <Suspense
+      fallback={
+        <AuthLayout>
+          <div className="auth-inner">
+            <h1 id="auth-heading">Opening your planner</h1>
+            <p className="auth-intro" role="status">Loading sign-in…</p>
+          </div>
+        </AuthLayout>
+      }
+    >
+      <ClerkAuthRoot
+        publishableKey={clerkPublishableKey}
+        googleAvailable={hasSupabaseConfiguration}
+        onGoogleSignIn={handleGoogleSignIn}
+        onDevLogin={DEV_LOGIN_ENABLED ? handleDevLogin : undefined}
+        people={people}
+        renderPlanner={(identity) => (
+          <MemberGate
+            {...identity}
+            renderReady={(memberId) => (
+              <PlannerApp
+                client={identity.client}
+                currentMemberId={memberId}
+                currentUserEmail={identity.currentUserEmail}
+                googleAccessToken={googleAccessToken}
+                onUpdateGoogleToken={updateGoogleToken}
+                onClearGoogleToken={clearGoogleToken}
+                onSignOut={identity.onSignOut}
+                passwordResetNotice={identity.passwordResetNotice}
+              />
+            )}
+          />
+        )}
+      />
+    </Suspense>
   );
 }

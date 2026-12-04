@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import '../styles/11-splash.css';
 import CircularNavigation from './CircularNavigation.jsx';
 import {
   MostLikelyStage,

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import '../styles/04-vault-folders.css';
 import GlassFolder from './GlassFolder.jsx';
 import BrandIcon from './BrandIcon.jsx';
 import { compressImageFile } from '../data/images.js';

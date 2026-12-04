@@ -820,3 +820,71 @@
     radial-gradient(circle at 78% 82%, rgba(241, 255, 98, 0.09), transparent 46%),
     radial-gradient(circle at 50% 45%, rgba(9, 20, 51, 0.08) 38%, rgba(6, 12, 32, 0.56) 100%);
 }
+
+/* Cross-device Locket refinements: review mode, short laptops, small phones, landscape, large PC */
+.locket-camera-stage.is-reviewing .locket-photo-frame {
+  max-height: min(46dvh, 420px);
+}
+
+@media (max-height: 760px) {
+  .locket-stage {
+    gap: 10px;
+  }
+  .locket-photo-frame {
+    max-height: min(62dvh, 500px);
+  }
+  .locket-camera-stage.is-reviewing .locket-photo-frame {
+    max-height: min(40dvh, 320px);
+  }
+}
+
+@media (max-width: 390px) {
+  .locket-top-btn {
+    width: 44px;
+    padding: 0;
+  }
+  .locket-top-btn span {
+    display: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .locket-slide {
+    padding: calc(58px + env(safe-area-inset-top, 0px)) 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .locket-stage {
+    width: min(92vw, 680px);
+    flex-direction: row;
+    justify-content: center;
+    gap: 18px;
+  }
+  .locket-photo-frame {
+    width: auto;
+    height: min(76dvh, 360px);
+    max-height: 76dvh;
+    aspect-ratio: 4 / 5;
+  }
+  .locket-camera-stage.is-reviewing .locket-photo-frame {
+    height: min(72dvh, 320px);
+    max-height: 72dvh;
+  }
+  .locket-camera-controls {
+    flex-direction: column;
+    gap: 14px;
+  }
+  .locket-review-form {
+    max-width: 280px;
+  }
+  .locket-scroll-cue {
+    display: none;
+  }
+}
+
+@media (min-width: 1440px) and (min-height: 860px) {
+  .locket-stage {
+    width: min(92vw, 490px);
+  }
+  .locket-photo-frame {
+    max-height: min(74dvh, 660px);
+  }
+}

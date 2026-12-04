@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import '../styles/09-locket-ripples.css';
 import BrandIcon from './BrandIcon.jsx';
 import FishAvatar from './FishAvatar.jsx';
 import GradientWave from './GradientWave.jsx';

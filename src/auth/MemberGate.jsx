@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AuthLayout } from './AuthEntry.jsx';
-import { SessionExitButton } from './ClerkAuthRoot.jsx';
+import { SessionExitButton } from './SessionExitButton.jsx';
 import {
   clearCachedMember,
   readCachedMember,

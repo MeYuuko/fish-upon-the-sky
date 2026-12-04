@@ -1,5 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import '../styles/06-fishes-profile.css';
 import DuotoneTeamRoster from './DuotoneTeamRoster.jsx';
 import groupPhoto from '../assets/photos/group.webp';
 
