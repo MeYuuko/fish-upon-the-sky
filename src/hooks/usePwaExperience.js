@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   INSTALL_DISMISSED_KEY,
-  isIosSafari,
+  getIosInstallMode,
   isStandalonePwa,
   syncAppBadge,
 } from '../data/pwaExperience.js';
@@ -17,8 +17,8 @@ function isInstallDismissed() {
 export function usePwaExperience({ badgeCount = 0 } = {}) {
   const [updateReady, setUpdateReady] = useState(false);
   const [canInstall, setCanInstall] = useState(false);
-  const [showIosInstallHint, setShowIosInstallHint] = useState(
-    () => isIosSafari() && !isInstallDismissed(),
+  const [iosInstallMode, setIosInstallMode] = useState(
+    () => (isInstallDismissed() ? null : getIosInstallMode()),
   );
 
   const waitingWorkerRef = useRef(null);
@@ -44,7 +44,7 @@ export function usePwaExperience({ badgeCount = 0 } = {}) {
     const handleAppInstalled = () => {
       deferredPromptRef.current = null;
       setCanInstall(false);
-      setShowIosInstallHint(false);
+      setIosInstallMode(null);
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -147,7 +147,7 @@ export function usePwaExperience({ badgeCount = 0 } = {}) {
 
   const dismissInstall = useCallback(() => {
     setCanInstall(false);
-    setShowIosInstallHint(false);
+    setIosInstallMode(null);
     try {
       localStorage.setItem(INSTALL_DISMISSED_KEY, '1');
     } catch {
@@ -159,7 +159,8 @@ export function usePwaExperience({ badgeCount = 0 } = {}) {
     updateReady,
     applyUpdate,
     canInstall,
-    showIosInstallHint,
+    showIosInstallHint: Boolean(iosInstallMode),
+    iosInstallMode,
     promptInstall,
     dismissInstall,
   };

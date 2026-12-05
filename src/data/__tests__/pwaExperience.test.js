@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  getIosInstallMode,
+  isIosDevice,
   isIosSafari,
   isStandalonePwa,
   shareOrCopyText,
@@ -50,16 +52,31 @@ describe('pwaExperience', () => {
     expect(writeTextMock).toHaveBeenCalledWith('Desktop copy');
   });
 
-  it('detects standalone mode and iOS Safari accurately', () => {
+  it('detects standalone mode and iOS browsers accurately', () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
       'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
     );
     expect(isStandalonePwa()).toBe(false);
+    expect(isIosDevice()).toBe(true);
     expect(isIosSafari()).toBe(true);
+    expect(getIosInstallMode()).toBe('safari');
 
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
       'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) CriOS/130.0 Mobile/15E148 Safari/604.1',
     );
+    expect(isIosDevice()).toBe(true);
     expect(isIosSafari()).toBe(false);
+    expect(getIosInstallMode()).toBe('browser');
+
+    Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
+    expect(isStandalonePwa()).toBe(true);
+    expect(getIosInstallMode()).toBe(null);
+    Object.defineProperty(navigator, 'standalone', { value: undefined, configurable: true });
+
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+    );
+    expect(isIosDevice()).toBe(false);
+    expect(getIosInstallMode()).toBe(null);
   });
 });

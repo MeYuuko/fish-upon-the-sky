@@ -53,8 +53,8 @@ VITE_GOOGLE_CLIENT_ID=...apps.googleusercontent.com
    - Bật **Google** → dán **Client ID** và **Client Secret** → **Save**.
    - Vào **Email** provider → **Tắt** đăng nhập/đăng ký bằng email trên Supabase (hoặc vào **Authentication → Settings** tắt **Enable email signup**) để tránh người lạ tự tạo tài khoản khớp email giả.
 6. Vào **Supabase Dashboard → Authentication → URL Configuration**:
-   - **Site URL**: `https://<ten-project>.pages.dev` (domain production).
-   - **Redirect URLs**: thêm `http://localhost:5173` và `https://<ten-project>.pages.dev/**`.
+   - **Site URL**: `https://<ten-project>.pages.dev` (hoặc **custom domain** của bạn nếu có, ví dụ `https://<domain>.space`).
+   - **Redirect URLs**: thêm `http://localhost:5173`, `https://<ten-project>.pages.dev/**` và **bắt buộc thêm** `https://<domain>.space/**` nếu dùng custom domain. *(Lưu ý: nếu `Redirect URLs` chưa có domain `.space` hoặc `Site URL` vẫn trỏ về `.pages.dev`, Supabase Auth sẽ tự động đưa người dùng về lại `.pages.dev` sau khi đăng nhập Google.)*
 
 ---
 

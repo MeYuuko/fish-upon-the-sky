@@ -3,6 +3,7 @@ export default function PwaBanners({
   onApplyUpdate,
   canInstall = false,
   showIosInstallHint = false,
+  iosInstallMode = 'safari',
   onInstall,
   onDismissInstall,
 }) {
@@ -47,7 +48,16 @@ export default function PwaBanners({
         <div className="pwa-banner-copy">
           <span className="pwa-banner-dot" aria-hidden="true" />
           <span>
-            Install FISH on iPhone: tap <strong>Share</strong> → <strong>Add to Home Screen</strong>
+            {iosInstallMode === 'browser' ? (
+              <>
+                Install FISH on iPhone: tap <strong>Share</strong> → <strong>Add to Home Screen</strong>{' '}
+                (or open in Safari for the best PWA experience)
+              </>
+            ) : (
+              <>
+                Install FISH on iPhone: tap <strong>Share</strong> → <strong>Add to Home Screen</strong>
+              </>
+            )}
           </span>
         </div>
         <div className="pwa-banner-actions">

@@ -8,15 +8,26 @@ export function isStandalonePwa() {
   );
 }
 
-export function isIosSafari() {
-  if (typeof window === 'undefined' || isStandalonePwa()) return false;
+export function isIosDevice() {
+  if (typeof window === 'undefined') return false;
   const ua = String(window.navigator?.userAgent || '');
-  const isIosDevice =
+  return (
     /iPad|iPhone|iPod/i.test(ua) ||
-    (window.navigator?.platform === 'MacIntel' && window.navigator?.maxTouchPoints > 1);
-  if (!isIosDevice) return false;
+    (window.navigator?.platform === 'MacIntel' && window.navigator?.maxTouchPoints > 1)
+  );
+}
+
+export function isIosSafari() {
+  if (typeof window === 'undefined' || isStandalonePwa() || !isIosDevice()) return false;
+  const ua = String(window.navigator?.userAgent || '');
+  return /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/i.test(ua);
+}
+
+export function getIosInstallMode() {
+  if (typeof window === 'undefined' || isStandalonePwa() || !isIosDevice()) return null;
+  const ua = String(window.navigator?.userAgent || '');
   const isSafariEngine = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/i.test(ua);
-  return isSafariEngine;
+  return isSafariEngine ? 'safari' : 'browser';
 }
 
 export function canUseNativeShare() {

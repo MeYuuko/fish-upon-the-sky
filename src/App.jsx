@@ -215,6 +215,7 @@ export function PlannerApp({
     applyUpdate,
     canInstall,
     showIosInstallHint,
+    iosInstallMode,
     promptInstall,
     dismissInstall,
   } = usePwaExperience({ badgeCount: unvotedPollsCount });
@@ -383,6 +384,7 @@ export function PlannerApp({
       onApplyUpdate={applyUpdate}
       canInstall={canInstall}
       showIosInstallHint={showIosInstallHint}
+      iosInstallMode={iosInstallMode}
       onInstall={promptInstall}
       onDismissInstall={dismissInstall}
     />
