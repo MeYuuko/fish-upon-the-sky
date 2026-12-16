@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import '../styles/04-vault-folders.css';
 import GlassFolder from './GlassFolder.jsx';
 import BrandIcon from './BrandIcon.jsx';
+import GroupExpenseTracker from './GroupExpenseTracker.jsx';
 import { compressImageFile } from '../data/images.js';
 
 const MAX_VAULT_PHOTOS = 24;
@@ -111,6 +112,7 @@ function parseSheetEmbed(rawUrl, mode = 'preview') {
 
       return {
         isGoogleSheet: true,
+        docId,
         sourceLabel: 'Google Sheets',
         embedUrl,
         originalUrl: trimmed,
@@ -202,6 +204,7 @@ function buildFolderFiles(trip) {
 function TripDetailModal({
   trip,
   initialSection = 'photos',
+  client,
   currentMemberName,
   onUpdateTrip,
   onClose,
@@ -212,7 +215,7 @@ function TripDetailModal({
   // Sheet states
   const [sheetInput, setSheetInput] = useState(trip.sheetUrl || '');
   const [isEditingSheet, setIsEditingSheet] = useState(!trip.sheetUrl);
-  const [sheetMode, setSheetMode] = useState('preview');
+  const [sheetMode, setSheetMode] = useState('tracker');
   const [isSheetExpanded, setIsSheetExpanded] = useState(false);
   const [sheetSavedFlash, setSheetSavedFlash] = useState(false);
   const [sheetError, setSheetError] = useState('');
@@ -684,9 +687,19 @@ function TripDetailModal({
                     <div className="vault-sheet-toolbar-actions">
                       {parsedSheet.isGoogleSheet && (
                         <div className="vault-mode-toggle" role="group" aria-label="Sheet view mode">
+                          {parsedSheet.docId && (
+                            <button
+                              type="button"
+                              className={sheetMode === 'tracker' ? 'is-active' : ''}
+                              onClick={() => setSheetMode('tracker')}
+                            >
+                              <VaultIcon name="sparkles" size={13} />
+                              <span>Tracker</span>
+                            </button>
+                          )}
                           <button
                             type="button"
-                            className={sheetMode === 'preview' ? 'is-active' : ''}
+                            className={sheetMode === 'preview' || (!parsedSheet.docId && sheetMode === 'tracker') ? 'is-active' : ''}
                             onClick={() => setSheetMode('preview')}
                           >
                             <VaultIcon name="eye" size={13} />
@@ -702,14 +715,16 @@ function TripDetailModal({
                           </button>
                         </div>
                       )}
-                      <button
-                        type="button"
-                        className="vault-tool-btn"
-                        onClick={() => setIsSheetExpanded((v) => !v)}
-                      >
-                        {isSheetExpanded ? <VaultIcon name="minimize" size={14} /> : <VaultIcon name="maximize" size={14} />}
-                        <span>{isSheetExpanded ? 'Compact' : 'Expand'}</span>
-                      </button>
+                      {(!parsedSheet.docId || sheetMode !== 'tracker') && (
+                        <button
+                          type="button"
+                          className="vault-tool-btn"
+                          onClick={() => setIsSheetExpanded((v) => !v)}
+                        >
+                          {isSheetExpanded ? <VaultIcon name="minimize" size={14} /> : <VaultIcon name="maximize" size={14} />}
+                          <span>{isSheetExpanded ? 'Compact' : 'Expand'}</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="vault-tool-btn"
@@ -730,27 +745,39 @@ function TripDetailModal({
                     </div>
                   </div>
 
-                  <div className={`vault-sheet-frame-wrap${isSheetExpanded ? ' is-expanded' : ''}`}>
-                    <iframe
-                      key={`${parsedSheet.embedUrl}-${sheetMode}`}
-                      className="vault-sheet-frame"
-                      src={parsedSheet.embedUrl}
-                      title={`${trip.title} expense sheet`}
-                      loading="lazy"
-                      referrerPolicy="no-referrer-when-downgrade"
-                      allowFullScreen
+                  {parsedSheet.docId && sheetMode === 'tracker' ? (
+                    <GroupExpenseTracker
+                      client={client}
+                      spreadsheetId={parsedSheet.docId}
+                      sheetUrl={parsedSheet.originalUrl}
+                      currentMemberName={currentMemberName}
+                      onSwitchToEmbed={() => setSheetMode('preview')}
                     />
-                  </div>
+                  ) : (
+                    <>
+                      <div className={`vault-sheet-frame-wrap${isSheetExpanded ? ' is-expanded' : ''}`}>
+                        <iframe
+                          key={`${parsedSheet.embedUrl}-${sheetMode}`}
+                          className="vault-sheet-frame"
+                          src={parsedSheet.embedUrl}
+                          title={`${trip.title} expense sheet`}
+                          loading="lazy"
+                          referrerPolicy="no-referrer-when-downgrade"
+                          allowFullScreen
+                        />
+                      </div>
 
-                  <p className="vault-sheet-footnote">
-                    Tip: For Google Sheets to load inline here, set Share access to{' '}
-                    <strong>Anyone with the link</strong> (or File → Share → Publish to web). If your browser
-                    blocks framing, use{' '}
-                    <a href={parsedSheet.originalUrl} target="_blank" rel="noreferrer">
-                      Open tab
-                    </a>
-                    .
-                  </p>
+                      <p className="vault-sheet-footnote">
+                        Tip: For Google Sheets to load inline here, set Share access to{' '}
+                        <strong>Anyone with the link</strong> (or File → Share → Publish to web). If your browser
+                        blocks framing, use{' '}
+                        <a href={parsedSheet.originalUrl} target="_blank" rel="noreferrer">
+                          Open tab
+                        </a>
+                        .
+                      </p>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -1040,6 +1067,7 @@ function ArchivePastTripModal({ currentMemberName, onClose, onAddPastTrip, reduc
 export default function TripVaultView({
   trips,
   theme,
+  client,
   currentMemberName,
   onUpdateTrip,
   onAddPastTrip,
@@ -1251,6 +1279,7 @@ export default function TripVaultView({
           <TripDetailModal
             trip={activeTrip}
             initialSection={activeTripState.section}
+            client={client}
             currentMemberName={currentMemberName}
             onUpdateTrip={onUpdateTrip}
             onClose={() => setActiveTripState(null)}

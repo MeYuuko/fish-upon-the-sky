@@ -23,6 +23,17 @@ import {
 } from './data/pushNotifications.js';
 import { playNotificationSound } from './data/notificationSound.js';
 import { useGroupData } from './data/useGroupData.js';
+import {
+  loadCalendarView,
+  loadFishesView,
+  loadNewPollModal,
+  loadOutingsView,
+  loadRipplesView,
+  loadSkyReplayModal,
+  loadSplashView,
+  loadTripVaultView,
+} from './data/preloadFeatures.js';
+import { useAppPreload } from './hooks/useAppPreload.js';
 import { usePwaExperience } from './hooks/usePwaExperience.js';
 import WelcomeReveal from './components/GlassLogoReveal.jsx';
 import HomeView from './components/HomeView.jsx';
@@ -36,17 +47,17 @@ import logoLight from '../Logo/Logo.svg';
 import logoDark from '../Logo/Logo white verse.svg';
 
 const ClerkAuthRoot = lazy(() => import('./auth/ClerkAuthRoot.jsx'));
-const CalendarView = lazy(() => import('./components/CalendarView.jsx'));
-const OutingsView = lazy(() => import('./components/OutingsView.jsx'));
-const NewPollModal = lazy(() => import('./components/NewPollModal.jsx'));
-const TripVaultView = lazy(() => import('./components/TripVaultView.jsx'));
-const FishesView = lazy(() => import('./components/FishesView.jsx'));
-const RipplesView = lazy(() => import('./components/RipplesView.jsx'));
-const SplashView = lazy(() => import('./components/SplashView.jsx'));
+const CalendarView = lazy(loadCalendarView);
+const OutingsView = lazy(loadOutingsView);
+const NewPollModal = lazy(loadNewPollModal);
+const TripVaultView = lazy(loadTripVaultView);
+const FishesView = lazy(loadFishesView);
+const RipplesView = lazy(loadRipplesView);
+const SplashView = lazy(loadSplashView);
 const DropRippleModal = lazy(() =>
-  import('./components/RipplesView.jsx').then((m) => ({ default: m.DropRippleModal })),
+  loadRipplesView().then((m) => ({ default: m.DropRippleModal })),
 );
-const SkyReplayModal = lazy(() => import('./components/SkyReplayModal.jsx'));
+const SkyReplayModal = lazy(loadSkyReplayModal);
 
 const navItems = [
   { id: 'home', label: 'My tasks', icon: 'home' },
@@ -207,6 +218,15 @@ export function PlannerApp({
     saveRippleToVault,
   } = useGroupData(client, currentMemberId, people);
 
+  const preload = useAppPreload({ dataLoading: loading, isOnline });
+
+  const handleRevealDone = useCallback(() => {
+    setShowReveal(false);
+    if (preload.notice) {
+      showPushNotice(preload.notice);
+    }
+  }, [preload.notice, showPushNotice]);
+
   const unvotedPollsCount = polls.filter(
     (poll) => poll.status === 'Voting' && (poll.votes?.[currentMemberId]?.length ?? 0) === 0,
   ).length;
@@ -285,7 +305,10 @@ export function PlannerApp({
         <WelcomeReveal
           memberName={displayName}
           theme={theme}
-          onDone={() => setShowReveal(false)}
+          ready={preload.ready}
+          progress={preload.progress}
+          statusText={preload.statusText}
+          onDone={handleRevealDone}
         />
       )}
     </AnimatePresence>
@@ -388,7 +411,7 @@ export function PlannerApp({
       onInstall={promptInstall}
       onDismissInstall={dismissInstall}
     />
-    {loading && <p className="planner-reset-notice" role="status">Syncing group data…</p>}
+    {!showReveal && loading && <p className="planner-reset-notice" role="status">Syncing group data…</p>}
     {(!isOnline || pendingSyncCount > 0 || isFlushingQueue) && (
       <div className="offline-sync-banner" role="status" aria-live="polite">
         <div className="offline-sync-status">
@@ -522,6 +545,7 @@ export function PlannerApp({
                 <TripVaultView
                   trips={outings}
                   theme={theme}
+                  client={client}
                   currentMemberName={displayName}
                   onUpdateTrip={updateTrip}
                   onAddPastTrip={addPastTrip}

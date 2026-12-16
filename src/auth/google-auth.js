@@ -1,4 +1,5 @@
 export const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+export const GOOGLE_SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
 
 export class GoogleAuthError extends Error {
   constructor(code, message) {

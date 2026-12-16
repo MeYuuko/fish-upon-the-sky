@@ -1022,10 +1022,18 @@ export function GlassIconReveal({
 
 const revealEase = [0.22, 1, 0.36, 1];
 
-export default function WelcomeReveal({ memberName, theme = 'dark', onDone }) {
+export default function WelcomeReveal({
+  memberName,
+  theme = 'dark',
+  ready = true,
+  progress = 100,
+  statusText = '',
+  onDone,
+}) {
   const reduceMotion = useReducedMotion();
   const doneRef = useRef(onDone);
   const finishedRef = useRef(false);
+  const [animDone, setAnimDone] = useState(false);
   doneRef.current = onDone;
   const isDark = theme === 'dark';
 
@@ -1036,9 +1044,22 @@ export default function WelcomeReveal({ memberName, theme = 'dark', onDone }) {
   };
 
   useEffect(() => {
-    const timer = setTimeout(finish, reduceMotion ? 1600 : 4800);
+    const timer = setTimeout(() => setAnimDone(true), reduceMotion ? 1600 : 4800);
     return () => clearTimeout(timer);
   }, [reduceMotion]);
+
+  useEffect(() => {
+    if (!animDone || !ready) return undefined;
+    if (reduceMotion) {
+      finish();
+      return undefined;
+    }
+    const timer = setTimeout(finish, 180);
+    return () => clearTimeout(timer);
+  }, [animDone, ready, reduceMotion]);
+
+  const clampedProgress = Math.max(0, Math.min(100, Math.round(progress)));
+  const progressLabel = statusText || (ready ? 'All features ready' : 'Loading features…');
 
   return (
     <motion.div
@@ -1084,7 +1105,7 @@ export default function WelcomeReveal({ memberName, theme = 'dark', onDone }) {
             hold={0.45}
             tuning={{ halo: 0, specular: 0, doubleBevel: 0, shadow: 0, ripple: 0 }}
             label="Fish Upon The Sky"
-            onComplete={finish}
+            onComplete={() => setAnimDone(true)}
           />
         </motion.div>
 
@@ -1098,18 +1119,44 @@ export default function WelcomeReveal({ memberName, theme = 'dark', onDone }) {
           <p>A little plan, a lot of sky — opening your group planner.</p>
         </motion.div>
 
+        <motion.div
+          className="reveal-progress"
+          initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: reduceMotion ? 0 : 0.22, ease: revealEase }}
+        >
+          <div className="reveal-progress-meta">
+            <span className="reveal-progress-label">{progressLabel}</span>
+            <span className="reveal-progress-pct">{clampedProgress}%</span>
+          </div>
+          <div
+            className="reveal-progress-bar"
+            role="progressbar"
+            aria-label="App preload progress"
+            aria-valuenow={clampedProgress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div className="reveal-progress-fill" style={{ width: `${clampedProgress}%` }} />
+          </div>
+        </motion.div>
+
         <motion.button
           type="button"
           className="button button-primary reveal-skip"
           onClick={finish}
+          disabled={!ready}
+          aria-busy={!ready}
           initial={reduceMotion ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: reduceMotion ? 0 : 0.28, ease: revealEase }}
         >
-          <span>Enter planner</span>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M5 12h14M13 6l6 6-6 6" />
-          </svg>
+          <span>{ready ? 'Enter My tasks' : 'Loading features…'}</span>
+          {ready && (
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          )}
         </motion.button>
       </div>
     </motion.div>
