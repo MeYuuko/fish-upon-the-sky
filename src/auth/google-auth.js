@@ -62,6 +62,7 @@ export async function requestGoogleOAuthToken({
   scope = GOOGLE_CALENDAR_SCOPE,
   prompt = '',
   includeGrantedScopes = true,
+  hint = '',
 }) {
   if (!clientId) {
     throw new GoogleAuthError('config', 'Google OAuth Client ID is not configured.');
@@ -99,6 +100,7 @@ export async function requestGoogleOAuthToken({
         client_id: clientId,
         scope,
         include_granted_scopes: includeGrantedScopes,
+        ...(hint ? { hint } : {}),
         callback: (response) => {
           if (response?.error) {
             if (response.error === 'access_denied') {

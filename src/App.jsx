@@ -12,7 +12,7 @@ import {
   readStoredSupabaseSession,
 } from './auth/pwaAuthStorage.js';
 import MemberGate from './auth/MemberGate.jsx';
-import { revokeGoogleToken } from './auth/google-auth.js';
+import { GOOGLE_SHEETS_SCOPE, revokeGoogleToken } from './auth/google-auth.js';
 import { getGoogleSupabase } from './data/supabaseClient.js';
 import { people } from './data/members.js';
 import {
@@ -74,6 +74,7 @@ export function PlannerApp({
   currentMemberId,
   currentUserEmail = '',
   googleAccessToken = '',
+  googleSheetsToken = '',
   onUpdateGoogleToken,
   onClearGoogleToken,
   onSignOut,
@@ -547,6 +548,8 @@ export function PlannerApp({
                   theme={theme}
                   client={client}
                   currentMemberName={displayName}
+                  currentUserEmail={currentUserEmail}
+                  googleSheetsToken={googleSheetsToken}
                   onUpdateTrip={updateTrip}
                   onAddPastTrip={addPastTrip}
                   onOpenReplay={() => setShowReplayModal(true)}
@@ -645,11 +648,43 @@ export function PlannerApp({
 }
 
 const DEV_LOGIN_ENABLED = import.meta.env.DEV;
+const SHEETS_TOKEN_STORAGE_KEY = 'fish-sheets-oauth-token';
+
+function readStoredSheetsToken() {
+  try {
+    const raw = sessionStorage.getItem(SHEETS_TOKEN_STORAGE_KEY);
+    if (!raw) return '';
+    const parsed = JSON.parse(raw);
+    if (parsed?.accessToken && Number(parsed.expiresAt) > Date.now() + 30_000) {
+      return parsed.accessToken;
+    }
+    sessionStorage.removeItem(SHEETS_TOKEN_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+  return '';
+}
+
+function writeStoredSheetsToken(accessToken) {
+  try {
+    if (!accessToken) {
+      sessionStorage.removeItem(SHEETS_TOKEN_STORAGE_KEY);
+    } else {
+      sessionStorage.setItem(
+        SHEETS_TOKEN_STORAGE_KEY,
+        JSON.stringify({ accessToken, expiresAt: Date.now() + 55 * 60 * 1000 }),
+      );
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export default function App() {
   const [googleSession, setGoogleSession] = useState(null);
   const [checkingGoogle, setCheckingGoogle] = useState(hasSupabaseConfiguration);
   const [googleAccessToken, setGoogleAccessToken] = useState('');
+  const [googleSheetsToken, setGoogleSheetsToken] = useState(readStoredSheetsToken);
   const lastSessionRef = useRef(null);
   const [devMemberId, setDevMemberId] = useState(() => {
     if (!DEV_LOGIN_ENABLED) return null;
@@ -683,11 +718,20 @@ export default function App() {
       if (active) setCheckingGoogle(false);
     }, 6000);
 
+    const persistProviderSheetsToken = (session) => {
+      if (session?.provider_token) {
+        writeStoredSheetsToken(session.provider_token);
+        setGoogleSheetsToken(session.provider_token);
+      }
+    };
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
       if (event === 'SIGNED_OUT') {
         lastSessionRef.current = null;
         setGoogleSession(null);
+        writeStoredSheetsToken('');
+        setGoogleSheetsToken('');
         clearCachedMember();
         setCheckingGoogle(false);
         return;
@@ -695,6 +739,7 @@ export default function App() {
       if (session) {
         lastSessionRef.current = session;
         setGoogleSession(session);
+        persistProviderSheetsToken(session);
         setCheckingGoogle(false);
         if (
           window.location.hash.includes('access_token=') ||
@@ -710,6 +755,7 @@ export default function App() {
       if (data?.session) {
         lastSessionRef.current = data.session;
         setGoogleSession(data.session);
+        persistProviderSheetsToken(data.session);
         setCheckingGoogle(false);
         return;
       }
@@ -791,6 +837,7 @@ export default function App() {
       provider: 'google',
       options: {
         redirectTo: `${window.location.origin}/`,
+        scopes: GOOGLE_SHEETS_SCOPE,
         queryParams: { prompt: 'select_account' },
       },
     });
@@ -800,6 +847,8 @@ export default function App() {
   async function signOutGoogle() {
     if (googleAccessToken) revokeGoogleToken(googleAccessToken);
     setGoogleAccessToken('');
+    writeStoredSheetsToken('');
+    setGoogleSheetsToken('');
     await clearCachedMember();
     await getGoogleSupabase().auth.signOut();
   }
@@ -854,6 +903,7 @@ export default function App() {
             currentMemberId={memberId}
             currentUserEmail={googleEmail}
             googleAccessToken={googleAccessToken}
+            googleSheetsToken={googleSheetsToken}
             onUpdateGoogleToken={updateGoogleToken}
             onClearGoogleToken={clearGoogleToken}
             onSignOut={signOutGoogle}

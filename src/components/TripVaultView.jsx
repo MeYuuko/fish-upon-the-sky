@@ -206,6 +206,8 @@ function TripDetailModal({
   initialSection = 'photos',
   client,
   currentMemberName,
+  currentUserEmail = '',
+  googleSheetsToken = '',
   onUpdateTrip,
   onClose,
   reduceMotion,
@@ -751,6 +753,8 @@ function TripDetailModal({
                       spreadsheetId={parsedSheet.docId}
                       sheetUrl={parsedSheet.originalUrl}
                       currentMemberName={currentMemberName}
+                      currentUserEmail={currentUserEmail}
+                      googleSheetsToken={googleSheetsToken}
                       onSwitchToEmbed={() => setSheetMode('preview')}
                     />
                   ) : (
@@ -1069,6 +1073,8 @@ export default function TripVaultView({
   theme,
   client,
   currentMemberName,
+  currentUserEmail = '',
+  googleSheetsToken = '',
   onUpdateTrip,
   onAddPastTrip,
   onOpenReplay,
@@ -1281,6 +1287,8 @@ export default function TripVaultView({
             initialSection={activeTripState.section}
             client={client}
             currentMemberName={currentMemberName}
+            currentUserEmail={currentUserEmail}
+            googleSheetsToken={googleSheetsToken}
             onUpdateTrip={onUpdateTrip}
             onClose={() => setActiveTripState(null)}
             reduceMotion={reduceMotion}

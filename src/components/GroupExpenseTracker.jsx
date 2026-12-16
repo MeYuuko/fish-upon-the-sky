@@ -86,10 +86,12 @@ export default function GroupExpenseTracker({
   spreadsheetId,
   sheetUrl,
   currentMemberName = '',
+  currentUserEmail = '',
+  googleSheetsToken = '',
   onSwitchToEmbed,
 }) {
   const reduceMotion = useReducedMotion();
-  const [sheetsToken, setSheetsToken] = useState(readStoredSheetsToken);
+  const [sheetsToken, setSheetsToken] = useState(() => googleSheetsToken || readStoredSheetsToken());
   const [connectingGoogle, setConnectingGoogle] = useState(false);
   const [ledger, setLedger] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -159,6 +161,12 @@ export default function GroupExpenseTracker({
   }, [client, spreadsheetId, sheetsToken, handleTokenError]);
 
   useEffect(() => {
+    if (googleSheetsToken && googleSheetsToken !== sheetsToken) {
+      setSheetsToken(googleSheetsToken);
+    }
+  }, [googleSheetsToken, sheetsToken]);
+
+  useEffect(() => {
     loadLedger();
   }, [loadLedger]);
 
@@ -169,7 +177,8 @@ export default function GroupExpenseTracker({
       const result = await requestGoogleOAuthToken({
         clientId: googleClientId,
         scope: GOOGLE_SHEETS_SCOPE,
-        prompt: 'consent',
+        prompt: '',
+        hint: currentUserEmail,
       });
       writeStoredSheetsToken(result.accessToken, result.expiresAt);
       setSheetsToken(result.accessToken);
