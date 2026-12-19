@@ -780,6 +780,8 @@
 }
 
 .gex-inline-notice-btn {
+  display: inline-flex;
+  align-items: center;
   min-height: 34px;
   padding: 0 0.85rem;
   border-radius: var(--radius-pill);
@@ -789,6 +791,7 @@
   font-family: var(--font-body);
   font-size: 0.78rem;
   font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
 }
 

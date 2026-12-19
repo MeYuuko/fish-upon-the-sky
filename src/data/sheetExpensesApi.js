@@ -93,7 +93,26 @@ async function sheetsRestFetch(googleToken, url, init = {}) {
     if (res.status === 401) {
       err.code = 'TOKEN_EXPIRED';
     } else if (res.status === 403) {
-      err.code = 'PERMISSION_DENIED';
+      const details = Array.isArray(data?.error?.details) ? data.error.details : [];
+      const reasons = details.map((d) => d?.reason).filter(Boolean);
+      const isDisabled =
+        reasons.includes('SERVICE_DISABLED') ||
+        /has not been used in project|is disabled/i.test(apiMessage);
+      const isScopeInsufficient =
+        reasons.includes('ACCESS_TOKEN_SCOPE_INSUFFICIENT') ||
+        /insufficient authentication scopes/i.test(apiMessage);
+
+      if (isDisabled) {
+        err.code = 'API_NOT_ENABLED';
+        const urlMatch = apiMessage.match(/https:\/\/console\.[a-zA-Z0-9./?=_&-]+/);
+        err.activationUrl = urlMatch
+          ? urlMatch[0]
+          : 'https://console.cloud.google.com/apis/library/sheets.googleapis.com';
+      } else if (isScopeInsufficient) {
+        err.code = 'SCOPE_INSUFFICIENT';
+      } else {
+        err.code = 'PERMISSION_DENIED';
+      }
     } else if (res.status === 404) {
       err.code = 'SHEET_NOT_FOUND';
     } else {

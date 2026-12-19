@@ -213,4 +213,47 @@ describe('sheetExpensesApi direct Google OAuth REST calls', () => {
       ['16/12/2026', 'Coffee', 80000, 'Quỳnh', '', 'x'],
     ]);
   });
+
+  it('classifies HTTP 403 SERVICE_DISABLED as API_NOT_ENABLED with activationUrl', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({
+        error: {
+          message:
+            'Google Sheets API has not been used in project 391713940975 before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/sheets.googleapis.com/overview?project=391713940975 then retry.',
+          details: [{ reason: 'SERVICE_DISABLED' }],
+        },
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      fetchSheetExpenses(null, 'sheet123456789012345', { googleToken: 'ya29.test' }),
+    ).rejects.toMatchObject({
+      code: 'API_NOT_ENABLED',
+      activationUrl:
+        'https://console.developers.google.com/apis/api/sheets.googleapis.com/overview?project=391713940975',
+    });
+  });
+
+  it('classifies HTTP 403 insufficient scopes as SCOPE_INSUFFICIENT', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({
+        error: {
+          message: 'Request had insufficient authentication scopes.',
+          details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }],
+        },
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      fetchSheetExpenses(null, 'sheet123456789012345', { googleToken: 'ya29.test' }),
+    ).rejects.toMatchObject({
+      code: 'SCOPE_INSUFFICIENT',
+    });
+  });
 });

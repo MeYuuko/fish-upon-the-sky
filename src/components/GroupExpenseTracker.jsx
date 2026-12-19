@@ -187,6 +187,7 @@ export default function GroupExpenseTracker({
             setErrorState({
               code: retryErr?.code || 'UNKNOWN',
               message: retryErr?.message || 'Unable to sync with Google Sheets.',
+              activationUrl: retryErr?.activationUrl || '',
             });
             return;
           }
@@ -197,6 +198,7 @@ export default function GroupExpenseTracker({
       setErrorState({
         code,
         message: err?.message || 'Unable to sync with Google Sheets.',
+        activationUrl: err?.activationUrl || '',
       });
     } finally {
       setLoading(false);
@@ -232,7 +234,7 @@ export default function GroupExpenseTracker({
       const result = await requestGoogleOAuthToken({
         clientId: googleClientId,
         scope: GOOGLE_SHEETS_SCOPE,
-        prompt: '',
+        prompt: 'consent',
         hint: currentUserEmail,
       });
       writeStoredSheetsToken(result.accessToken, result.expiresAt);
@@ -384,19 +386,42 @@ export default function GroupExpenseTracker({
           <span>
             {needsReauth
               ? 'Phiên Google Sheets cần làm mới để đồng bộ.'
-              : errorState?.code === 'PERMISSION_DENIED'
-                ? 'Tài khoản Google hiện tại chưa có quyền chỉnh sửa file Sheet này.'
-                : errorState?.message || 'Không thể đồng bộ Google Sheets.'}
+              : errorState?.code === 'API_NOT_ENABLED'
+                ? 'Google Sheets API chưa được bật trên Google Cloud Project.'
+                : errorState?.code === 'SCOPE_INSUFFICIENT'
+                  ? 'Phiên Google chưa có quyền Google Sheets.'
+                  : errorState?.code === 'PERMISSION_DENIED'
+                    ? `Không thể ghi Google Sheet: ${errorState.message}`
+                    : errorState?.message || 'Không thể đồng bộ Google Sheets.'}
           </span>
-          {hasGoogleOAuth && (needsReauth || errorState?.code === 'PERMISSION_DENIED' || errorState?.code === 'TOKEN_EXPIRED') && (
-            <button
-              type="button"
+          {errorState?.code === 'API_NOT_ENABLED' && errorState?.activationUrl ? (
+            <a
               className="gex-inline-notice-btn"
-              onClick={handleRefreshGoogleSession}
-              disabled={connectingGoogle}
+              href={errorState.activationUrl}
+              target="_blank"
+              rel="noreferrer"
             >
-              {connectingGoogle ? 'Đang làm mới…' : 'Làm mới phiên Google'}
-            </button>
+              Bật Google Sheets API →
+            </a>
+          ) : (
+            hasGoogleOAuth &&
+            (needsReauth ||
+              errorState?.code === 'SCOPE_INSUFFICIENT' ||
+              errorState?.code === 'PERMISSION_DENIED' ||
+              errorState?.code === 'TOKEN_EXPIRED') && (
+              <button
+                type="button"
+                className="gex-inline-notice-btn"
+                onClick={handleRefreshGoogleSession}
+                disabled={connectingGoogle}
+              >
+                {connectingGoogle
+                  ? 'Đang làm mới…'
+                  : errorState?.code === 'SCOPE_INSUFFICIENT'
+                    ? 'Cấp quyền Google Sheets'
+                    : 'Làm mới phiên Google'}
+              </button>
+            )
           )}
         </div>
       )}
