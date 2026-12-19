@@ -521,7 +521,7 @@ export default function GroupExpenseTracker({
                 <input
                   type="number"
                   min="1"
-                  step="1000"
+                  step="1"
                   placeholder="250000"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
