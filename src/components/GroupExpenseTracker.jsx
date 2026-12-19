@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import '../styles/12-expense-tracker.css';
 import { googleClientId, hasGoogleOAuth } from '../auth/auth-config.js';
@@ -70,7 +70,6 @@ function TrackerIcon({ name, size = 16, className = '' }) {
   const paths = {
     plus: <path d="M12 5v14M5 12h14" />,
     minus: <path d="M5 12h14" />,
-    refresh: <><path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v6h-6" /></>,
     wallet: <><rect x="3" y="6" width="18" height="14" rx="2" /><path d="M3 10h18" /><circle cx="16.5" cy="14" r="1" /></>,
     receipt: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" /><path d="M9 8h6M9 12h6M9 16h4" /></>,
     users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>,
@@ -84,15 +83,15 @@ function TrackerIcon({ name, size = 16, className = '' }) {
 export default function GroupExpenseTracker({
   client,
   spreadsheetId,
-  sheetUrl,
   currentMemberName = '',
   currentUserEmail = '',
   googleSheetsToken = '',
-  onSwitchToEmbed,
 }) {
   const reduceMotion = useReducedMotion();
   const [sheetsToken, setSheetsToken] = useState(() => googleSheetsToken || readStoredSheetsToken());
+  const [needsReauth, setNeedsReauth] = useState(false);
   const [connectingGoogle, setConnectingGoogle] = useState(false);
+  const silentAttemptedRef = useRef(false);
   const [ledger, setLedger] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -140,6 +139,28 @@ export default function GroupExpenseTracker({
     }
   }, []);
 
+  const attemptSilentTokenRefresh = useCallback(async () => {
+    if (!hasGoogleOAuth || silentAttemptedRef.current) return '';
+    silentAttemptedRef.current = true;
+    try {
+      const result = await requestGoogleOAuthToken({
+        clientId: googleClientId,
+        scope: GOOGLE_SHEETS_SCOPE,
+        prompt: 'none',
+        hint: currentUserEmail,
+      });
+      if (result?.accessToken) {
+        writeStoredSheetsToken(result.accessToken, result.expiresAt);
+        setSheetsToken(result.accessToken);
+        setNeedsReauth(false);
+        return result.accessToken;
+      }
+    } catch {
+      // Browser requires user gesture or consent
+    }
+    return '';
+  }, [currentUserEmail]);
+
   const loadLedger = useCallback(async (overrideToken = null) => {
     if (!spreadsheetId) return;
     const tokenToUse = overrideToken ?? sheetsToken;
@@ -149,20 +170,44 @@ export default function GroupExpenseTracker({
     try {
       const data = await fetchSheetExpenses(client, spreadsheetId, { googleToken: tokenToUse });
       setLedger(data);
+      setNeedsReauth(false);
     } catch (err) {
       handleTokenError(err);
+      const code = err?.code || 'UNKNOWN';
+      if ((code === 'NOT_CONFIGURED' || code === 'TOKEN_EXPIRED') && hasGoogleOAuth) {
+        const silentToken = await attemptSilentTokenRefresh();
+        if (silentToken) {
+          try {
+            const retried = await fetchSheetExpenses(client, spreadsheetId, { googleToken: silentToken });
+            setLedger(retried);
+            setNeedsReauth(false);
+            return;
+          } catch (retryErr) {
+            handleTokenError(retryErr);
+            setErrorState({
+              code: retryErr?.code || 'UNKNOWN',
+              message: retryErr?.message || 'Unable to sync with Google Sheets.',
+            });
+            return;
+          }
+        }
+        setNeedsReauth(true);
+        return;
+      }
       setErrorState({
-        code: err?.code || 'UNKNOWN',
+        code,
         message: err?.message || 'Unable to sync with Google Sheets.',
       });
     } finally {
       setLoading(false);
     }
-  }, [client, spreadsheetId, sheetsToken, handleTokenError]);
+  }, [client, spreadsheetId, sheetsToken, handleTokenError, attemptSilentTokenRefresh]);
 
   useEffect(() => {
     if (googleSheetsToken && googleSheetsToken !== sheetsToken) {
       setSheetsToken(googleSheetsToken);
+      setNeedsReauth(false);
+      silentAttemptedRef.current = false;
     }
   }, [googleSheetsToken, sheetsToken]);
 
@@ -170,7 +215,17 @@ export default function GroupExpenseTracker({
     loadLedger();
   }, [loadLedger]);
 
-  const handleConnectGoogleSheets = async () => {
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && !loading && !saving && !needsReauth && sheetsToken) {
+        loadLedger();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [loading, saving, needsReauth, sheetsToken, loadLedger]);
+
+  const handleRefreshGoogleSession = async () => {
     setConnectingGoogle(true);
     setActionError('');
     try {
@@ -182,9 +237,11 @@ export default function GroupExpenseTracker({
       });
       writeStoredSheetsToken(result.accessToken, result.expiresAt);
       setSheetsToken(result.accessToken);
+      setNeedsReauth(false);
+      silentAttemptedRef.current = false;
       await loadLedger(result.accessToken);
     } catch (err) {
-      setActionError(err?.message || 'Could not connect Google Sheets.');
+      setActionError(err?.message || 'Không thể làm mới phiên Google.');
     } finally {
       setConnectingGoogle(false);
     }
@@ -303,20 +360,13 @@ export default function GroupExpenseTracker({
       {/* Header */}
       <div className="gex-header">
         <div className="gex-header-copy">
-          <p className="gex-kicker">GROUP EXPENSE LEDGER • {memberOrder.length} MEMBERS</p>
+          <p className="gex-kicker">
+            GROUP EXPENSE LEDGER • {memberOrder.length} MEMBERS
+            {loading && <span className="gex-syncing-pill"> · Syncing…</span>}
+          </p>
           <h3 className="gex-title">Group Travel Expense Tracker</h3>
         </div>
         <div className="gex-header-actions">
-          <button
-            type="button"
-            className="gex-sync-btn"
-            onClick={() => loadLedger()}
-            disabled={loading || saving}
-            aria-label="Refresh expenses from Google Sheets"
-          >
-            <TrackerIcon name="refresh" size={15} className={loading ? 'gex-spin' : ''} />
-            <span>{loading ? 'Syncing…' : 'Sync Sheet'}</span>
-          </button>
           <button
             type="button"
             className="gex-toggle-add-btn"
@@ -328,53 +378,26 @@ export default function GroupExpenseTracker({
         </div>
       </div>
 
-      {/* Graceful Setup / Error Banner */}
-      {errorState && (
-        <div className="gex-banner" role="alert">
-          <strong>
-            {errorState.code === 'NOT_CONFIGURED' || errorState.code === 'TOKEN_EXPIRED'
-              ? hasGoogleOAuth
-                ? 'Kết nối Google Sheets để đồng bộ 2 chiều ngay'
-                : 'Google Sheets 2-way sync is not configured yet'
-              : errorState.code === 'PERMISSION_DENIED'
-                ? 'Google Sheet permission denied'
-                : 'Could not sync with Google Sheets'}
-          </strong>
-          <p>
-            {errorState.code === 'NOT_CONFIGURED' || errorState.code === 'TOKEN_EXPIRED'
-              ? hasGoogleOAuth
-                ? 'Bấm Connect Google Sheets (1-click) để đăng nhập Google và đọc/ghi trực tiếp vào tab Sao kê & Thanh toán mà không cần cấu hình Service Account.'
-                : 'Deploy the `sheet-expenses` Supabase Edge Function with your `GOOGLE_SERVICE_ACCOUNT_JSON` secret (see docs/SHEETS-SYNC-SETUP.md), or view the embedded Google Sheet directly.'
-              : errorState.code === 'PERMISSION_DENIED'
-                ? 'Tài khoản Google hiện tại chưa có quyền chỉnh sửa file Google Sheet này. Hãy xin quyền Editor hoặc dùng tài khoản có quyền sửa file.'
-                : errorState.message}
-          </p>
-          <div className="gex-banner-actions">
-            {hasGoogleOAuth && (errorState.code === 'NOT_CONFIGURED' || errorState.code === 'TOKEN_EXPIRED' || errorState.code === 'PERMISSION_DENIED') && (
-              <button
-                type="button"
-                className="gex-toggle-add-btn"
-                onClick={handleConnectGoogleSheets}
-                disabled={connectingGoogle}
-              >
-                {connectingGoogle ? 'Connecting Google…' : 'Connect Google Sheets (1-click)'}
-              </button>
-            )}
-            {onSwitchToEmbed && (
-              <button type="button" className="gex-sync-btn" onClick={onSwitchToEmbed}>
-                Open Google Sheets Embed
-              </button>
-            )}
-            <button type="button" className="gex-sync-btn" onClick={() => loadLedger()}>
-              Retry sync
+      {/* Compact 1-line fallback notice only when silent refresh needs user gesture or on error */}
+      {(needsReauth || errorState) && (
+        <div className="gex-inline-notice" role="status">
+          <span>
+            {needsReauth
+              ? 'Phiên Google Sheets cần làm mới để đồng bộ.'
+              : errorState?.code === 'PERMISSION_DENIED'
+                ? 'Tài khoản Google hiện tại chưa có quyền chỉnh sửa file Sheet này.'
+                : errorState?.message || 'Không thể đồng bộ Google Sheets.'}
+          </span>
+          {hasGoogleOAuth && (needsReauth || errorState?.code === 'PERMISSION_DENIED' || errorState?.code === 'TOKEN_EXPIRED') && (
+            <button
+              type="button"
+              className="gex-inline-notice-btn"
+              onClick={handleRefreshGoogleSession}
+              disabled={connectingGoogle}
+            >
+              {connectingGoogle ? 'Đang làm mới…' : 'Làm mới phiên Google'}
             </button>
-            {sheetUrl && (
-              <a className="gex-sync-btn" href={sheetUrl} target="_blank" rel="noreferrer">
-                Open in Google Sheets
-              </a>
-            )}
-          </div>
-          {actionError && <p className="vault-field-error">{actionError}</p>}
+          )}
         </div>
       )}
 
@@ -516,7 +539,7 @@ export default function GroupExpenseTracker({
               <button
                 type="submit"
                 className="gex-save-btn"
-                disabled={saving || Boolean(errorState) || !description.trim() || Number(amount) <= 0 || splitMembers.length === 0}
+                disabled={saving || needsReauth || Boolean(errorState) || !description.trim() || Number(amount) <= 0 || splitMembers.length === 0}
               >
                 <TrackerIcon name="plus" size={15} />
                 <span>{saving ? 'Saving…' : 'Save Expense'}</span>

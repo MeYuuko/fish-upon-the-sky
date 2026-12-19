@@ -687,33 +687,23 @@ function TripDetailModal({
                       )}
                     </div>
                     <div className="vault-sheet-toolbar-actions">
-                      {parsedSheet.isGoogleSheet && (
+                      {parsedSheet.isGoogleSheet && parsedSheet.docId && (
                         <div className="vault-mode-toggle" role="group" aria-label="Sheet view mode">
-                          {parsedSheet.docId && (
-                            <button
-                              type="button"
-                              className={sheetMode === 'tracker' ? 'is-active' : ''}
-                              onClick={() => setSheetMode('tracker')}
-                            >
-                              <VaultIcon name="sparkles" size={13} />
-                              <span>Tracker</span>
-                            </button>
-                          )}
                           <button
                             type="button"
-                            className={sheetMode === 'preview' || (!parsedSheet.docId && sheetMode === 'tracker') ? 'is-active' : ''}
-                            onClick={() => setSheetMode('preview')}
+                            className={sheetMode === 'tracker' ? 'is-active' : ''}
+                            onClick={() => setSheetMode('tracker')}
                           >
-                            <VaultIcon name="eye" size={13} />
-                            <span>Preview</span>
+                            <VaultIcon name="sparkles" size={13} />
+                            <span>Tracker</span>
                           </button>
                           <button
                             type="button"
                             className={sheetMode === 'edit' ? 'is-active' : ''}
                             onClick={() => setSheetMode('edit')}
                           >
-                            <VaultIcon name="pencil" size={13} />
-                            <span>Edit</span>
+                            <VaultIcon name="sheet" size={13} />
+                            <span>Sheet</span>
                           </button>
                         </div>
                       )}
@@ -751,11 +741,9 @@ function TripDetailModal({
                     <GroupExpenseTracker
                       client={client}
                       spreadsheetId={parsedSheet.docId}
-                      sheetUrl={parsedSheet.originalUrl}
                       currentMemberName={currentMemberName}
                       currentUserEmail={currentUserEmail}
                       googleSheetsToken={googleSheetsToken}
-                      onSwitchToEmbed={() => setSheetMode('preview')}
                     />
                   ) : (
                     <>
