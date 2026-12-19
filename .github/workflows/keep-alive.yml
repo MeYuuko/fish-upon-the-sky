@@ -1,0 +1,37 @@
+name: Keep Web Alive
+
+on:
+  schedule:
+    - cron: '0 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'URL để ping thử (để trống sẽ dùng https://www.fishuponthesky.space)'
+        required: false
+        type: string
+
+concurrency:
+  group: keep-alive
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    name: Ping Target Web
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Ping web URL(s)
+        env:
+          KEEP_ALIVE_URL: ${{ inputs.url || vars.KEEP_ALIVE_URL || secrets.KEEP_ALIVE_URL || 'https://www.fishuponthesky.space' }}
+        run: node scripts/keep-alive.mjs
